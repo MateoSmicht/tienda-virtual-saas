@@ -155,8 +155,8 @@ export const PantallaCheckout = ({ tiendaSlug }) => {
                         if (errorTexto) errorDetalle = errorTexto;
                     } catch { }
                 }
-                console.error("Detalle del error 400:", errorDetalle, "Status:", response.status, "Payload enviado:", payload, "Token decodificado:", { usuarioIdReal });
-                alert(`Error al procesar el pedido (${response.status}): ${errorDetalle}`);
+                console.error("Error al procesar el pedido:", errorDetalle, "Status:", response.status);
+                alert(`Error al procesar el pedido: ${errorDetalle}`);
             }
         } catch (error) {
             console.error("Error al generar pedido:", error);
