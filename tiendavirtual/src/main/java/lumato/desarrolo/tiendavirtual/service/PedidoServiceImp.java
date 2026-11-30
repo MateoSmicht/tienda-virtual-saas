@@ -58,10 +58,35 @@ public class PedidoServiceImp implements PedidoService {
     @Override
     @Transactional
     public PedidoResponseDTO procesarNuevaCompra(PedidoRequestDTO request, String authHeader) {
+        return procesarNuevaCompra(request, authHeader, null);
+    }
+
+    @Override
+    @Transactional
+    public PedidoResponseDTO procesarNuevaCompra(PedidoRequestDTO request, String authHeader, String origin) {
 
         Usuario ejecutorCompra = authService.obtenerUsuarioDelToken(authHeader);
         Negocio negocioActual = ejecutorCompra.getNegocio();
 
+        // Respaldo multi-tenant: Si el usuario registrado previamente no tenía negocio asociado,
+        // lo detectamos a partir de los productos que está comprando y lo persistimos.
+        if (negocioActual == null && request.getItems() != null && !request.getItems().isEmpty()) {
+            Producto primerProd = productoService.obtenerPorId(request.getItems().get(0).getProductoId());
+            if (primerProd != null && primerProd.getNegocio() != null) {
+                negocioActual = primerProd.getNegocio();
+                ejecutorCompra.setNegocio(negocioActual);
+                try {
+                    usuarioRepository.save(ejecutorCompra);
+                } catch (Exception ex) {
+                    System.err.println("No se pudo actualizar negocio en usuario: " + ex.getMessage());
+                }
+            }
+        }
+
+        if (negocioActual == null) {
+            throw new IllegalStateException("No se pudo determinar el negocio para procesar el pedido.");
+        }
+        final Negocio negocioFinal = negocioActual;
         Usuario cliente = null;
         Long cajeroId = null;
 
@@ -134,7 +159,7 @@ public class PedidoServiceImp implements PedidoService {
                 egresoVenta.setCantidad(-detalle.getCantidad()); // Negativo explícito por ser egreso
                 egresoVenta.setTipo(TipoMovimientoStock.VENTA);
                 egresoVenta.setUsuario(ejecutorCompra); // El cajero que operó
-                egresoVenta.setNegocio(negocioActual);
+                egresoVenta.setNegocio(negocioFinal);
                 egresoVenta.setDetalle("Venta directa en mostrador. Pedido #" + pedidoGuardado.getId());
 
                 movimientoStockRepository.save(egresoVenta);
@@ -161,7 +186,10 @@ public class PedidoServiceImp implements PedidoService {
         }
 
         if (pedidoGuardado.getMetodoPago().name().equals("MERCADO_PAGO")) {
-            String link = mercadoPagoService.crearLinkDePago(pedidoGuardado);
+            String link = mercadoPagoService.crearLinkDePago(pedidoGuardado, origin);
+            if (link == null) {
+                throw new RuntimeException("No se pudo generar el link de pago con Mercado Pago. Verificá las credenciales de la tienda.");
+            }
             response.setLinkDePago(link);
         }
 

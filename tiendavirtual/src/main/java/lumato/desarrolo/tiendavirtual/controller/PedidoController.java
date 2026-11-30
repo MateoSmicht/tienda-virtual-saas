@@ -27,19 +27,23 @@ public class PedidoController {
     @Autowired
     private PedidoService pedidoService;
 
-    // Endpoint Web: POST /api/pedido
+    // Endpoint Web: POST /api/pedidos
     @PostMapping
-    public ResponseEntity<PedidoResponseDTO> realizarCompra(
+    public ResponseEntity<?> realizarCompra(
             @RequestBody PedidoRequestDTO request,
-            @RequestHeader(value = "Authorization", required = false) String authHeader) {
+            @RequestHeader(value = "Authorization", required = false) String authHeader,
+            @RequestHeader(value = "Origin", required = false) String origin) {
         try {
-            // Le pasamos el request y el token al servicio
-            PedidoResponseDTO response = pedidoService.procesarNuevaCompra(request, authHeader);
+            // Le pasamos el request, token y el origin al servicio para MP y backUrls
+            PedidoResponseDTO response = pedidoService.procesarNuevaCompra(request, authHeader, origin);
             return ResponseEntity.status(HttpStatus.CREATED).body(response);
 
-        } catch (RuntimeException e) {
-            System.out.println("Error al procesar pedido: " + e.getMessage());
-            return ResponseEntity.badRequest().build();
+        } catch (Exception e) {
+            System.err.println("Error al procesar pedido: " + e.getMessage());
+            e.printStackTrace();
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of(
+                    "error", e.getMessage() != null ? e.getMessage() : "Error al procesar el pedido"
+            ));
         }
     }
 

@@ -21,13 +21,16 @@ public class NegocioController {
                         return ResponseEntity.badRequest().body(java.util.Map.of("error", "CATALOGO_INACTIVO"));
                     }
 
+                    boolean mpHabilitado = (negocio.getMpAccessToken() != null && !negocio.getMpAccessToken().trim().isEmpty());
+
                     return ResponseEntity.ok(java.util.Map.of(
                             "nombre", negocio.getNombre(),
                             "cbu", negocio.getCbu() != null ? negocio.getCbu() : "",
                             "alias", negocio.getAlias() != null ? negocio.getAlias() : "",
                             "costoEnvio", negocio.getCostoEnvio() != null ? negocio.getCostoEnvio() : 0.0,
                             "costoServicio", negocio.getCostoServicio() != null ? negocio.getCostoServicio() : 0.0,
-                            "whatsapp", negocio.getTelefonoWhatsapp() != null ? negocio.getTelefonoWhatsapp() : ""
+                            "whatsapp", negocio.getTelefonoWhatsapp() != null ? negocio.getTelefonoWhatsapp() : "",
+                            "mercadoPagoHabilitado", mpHabilitado
                     ));
                 })
                 .orElse(ResponseEntity.notFound().build());

@@ -1,6 +1,5 @@
 package lumato.desarrolo.tiendavirtual.service;
 
-
 import lumato.desarrolo.tiendavirtual.dto.NotificacionPedidoDTO;
 import lumato.desarrolo.tiendavirtual.dto.PedidoRequestDTO;
 import lumato.desarrolo.tiendavirtual.dto.PedidoResponseDTO;
@@ -13,7 +12,8 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 public interface PedidoService {
-    PedidoResponseDTO procesarNuevaCompra(PedidoRequestDTO request,String authHeader);
+    PedidoResponseDTO procesarNuevaCompra(PedidoRequestDTO request, String authHeader);
+    PedidoResponseDTO procesarNuevaCompra(PedidoRequestDTO request, String authHeader, String origin);
     List<Pedido> obtenerTodosLosPedidos();
     Pedido obtenerPedidoPorId(Long id);
     Pedido cambiarEstadoPedido(Long id, EstadoPedido nuevoEstado, String authHeader);

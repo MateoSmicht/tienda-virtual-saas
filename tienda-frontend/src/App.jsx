@@ -168,7 +168,7 @@ function App() {
             <Route path="/checkout" element={<StoreLayout tiendaSlug={subdominio}><PantallaCheckout tiendaSlug={subdominio} /></StoreLayout>} />
             <Route path="/mis-pedidos" element={<StoreLayout tiendaSlug={subdominio}><PantallaMisPedidos tiendaSlug={subdominio} /></StoreLayout>} />
             
-            <Route path="/login" element={<PantallaLoginCliente />} />
+            <Route path="/login" element={<PantallaLoginCliente tiendaSlug={subdominio} />} />
             <Route path="/reset-password" element={<PantallaResetPassword />} />
             <Route path="/recuperar-password" element={<PantallaRecuperarPassword />} />
             

@@ -7,15 +7,16 @@ export const PantallaLoginCliente = ({ tiendaSlug: tiendaSlugProp }) => {
     const params = useParams();
     const navigate = useNavigate();
 
-    // Función para extraer "vperfumery" de "vperfumery.localhost"
+    // Función para extraer el slug de la tienda
     const obtenerSlugDeSubdominio = () => {
         const host = window.location.hostname;
         if (host === 'localhost' || host === '127.0.0.1') return null;
+        if (host.includes('onrender.com')) return 'smisanperfumeria';
         return host.split('.')[0];
     };
 
-    // Respaldo triple: 1° por Props -> 2° por URL (/tienda/:slug) -> 3° por Subdominio (slug.localhost)
-    const tiendaSlug = tiendaSlugProp || params.tiendaSlug || obtenerSlugDeSubdominio();
+    // Respaldo cuádruple: 1° por Props -> 2° por URL (/tienda/:slug) -> 3° por Subdominio -> 4° Tienda activa
+    const tiendaSlug = tiendaSlugProp || params.tiendaSlug || obtenerSlugDeSubdominio() || 'smisanperfumeria';
 
 
     const [isLogin, setIsLogin] = useState(true);
