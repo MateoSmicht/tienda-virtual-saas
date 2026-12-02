@@ -52,7 +52,7 @@ public class SecurityConfiguration {
                 )
                 .authorizeHttpRequests(request -> {
                     // 1. RUTAS 100% PÚBLICAS (No requieren token)
-                    request.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/api/health")
+                    request.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/api/health","/share/**")
                             .permitAll();
                     request.requestMatchers("/api/register", "/api/auth/login", "/api/auth/recuperar-password",
                             "/api/auth/reset-password", "/api/negocios/publico/**").permitAll();

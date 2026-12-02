@@ -350,3 +350,23 @@ export const traerDatosPublicosTienda = async (tiendaSlug) => {
         throw error;
     }
 };
+
+// ==========================================
+// OFERTAS MASIVAS Y CADUCIDAD
+// ==========================================
+export const quitarTodasLasOfertas = async () => {
+  const res = await fetchConToken('/productos/ofertas/todas', {
+    method: 'DELETE'
+  });
+  if (!res.ok) throw new Error("Error al quitar todas las ofertas");
+  return await res.json();
+};
+
+export const quitarOfertasEnLote = async (ids) => {
+  const res = await fetchConToken('/productos/ofertas/quitar-lote', {
+    method: 'POST',
+    body: JSON.stringify(ids)
+  });
+  if (!res.ok) throw new Error("Error al quitar ofertas en lote");
+  return await res.json();
+};

@@ -8,6 +8,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 public interface ProductoService {
@@ -27,8 +28,12 @@ public interface ProductoService {
     Producto ingresarStock(Long id, Integer cantidad, Double precioCompra, String authHeader);
     Producto descontarStock(Long id, Integer cantidadComprada);
     Producto aplicarOferta(Long id, Double porcentaje, Double precioFijo);
+    Producto aplicarOferta(Long id, Double porcentaje, Double precioFijo, LocalDateTime fechaFinOferta);
     Producto quitarOferta(Long id); // Fundamental para cuando termine la promo
     void aplicarOfertaMasiva(Long categoriaId, Double porcentaje);
+    void aplicarOfertaMasiva(Long categoriaId, Double porcentaje, LocalDateTime fechaFinOferta);
+    int quitarTodasLasOfertas();
+    int quitarOfertasSeleccionadas(List<Long> ids);
     long contProductosOferta();
     ProductoStatsDTO obtenerEstadisticasInventario();
     Page<Producto> obtenerProductosPaginadosYFiltrados(int page, int size, boolean todos, String busqueda, Long categoriaId, Long subcategoriaId, Integer stockMax) ;

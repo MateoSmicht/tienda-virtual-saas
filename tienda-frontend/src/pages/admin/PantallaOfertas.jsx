@@ -1,11 +1,54 @@
 import { useState, useEffect } from 'react';
-import { fetchConToken } from '../../services/api'; 
+import { fetchConToken, quitarTodasLasOfertas, quitarOfertasEnLote } from '../../services/api'; 
+
+const OPCIONES_CADUCIDAD = [
+  { value: 'sin_limite', label: 'Sin fecha límite (Permanente)' },
+  { value: '1_hora', label: '1 Hora (Venta relámpago)', horas: 1 },
+  { value: '6_horas', label: '6 Horas', horas: 6 },
+  { value: '12_horas', label: '12 Horas', horas: 12 },
+  { value: '1_dia', label: '1 Día (Oferta del día)', horas: 24 },
+  { value: '3_dias', label: '3 Días', horas: 72 },
+  { value: '1_semana', label: '1 Semana', horas: 168 },
+  { value: 'personalizado', label: 'Fecha y hora personalizada...' },
+];
+
+const SelectorCaducidad = ({ tiempo, setTiempo, fecha, setFecha }) => (
+  <div className="space-y-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+    <label className="text-xs font-bold text-slate-500 uppercase tracking-widest flex items-center gap-1.5">
+      <span className="material-symbols-outlined text-[16px] text-amber-500">schedule</span>
+      Tiempo de Caducidad
+    </label>
+    <select
+      value={tiempo}
+      onChange={(e) => setTiempo(e.target.value)}
+      className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-medium text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-teal-500"
+    >
+      {OPCIONES_CADUCIDAD.map(op => (
+        <option key={op.value} value={op.value}>{op.label}</option>
+      ))}
+    </select>
+
+    {tiempo === 'personalizado' && (
+      <div className="mt-2 animate-fade-in">
+        <label className="text-[11px] font-semibold text-slate-400 block mb-1">Finaliza el:</label>
+        <input
+          type="datetime-local"
+          required
+          value={fecha}
+          onChange={(e) => setFecha(e.target.value)}
+          className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-sm font-medium text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-teal-500"
+        />
+      </div>
+    )}
+  </div>
+);
 
 const PantallaOfertas = () => {
   const [productos, setProductos] = useState([]);
   const [categorias, setCategorias] = useState([]); 
   const [cargando, setCargando] = useState(true);
   const [cantidadEnOferta, setCantidadEnOferta] = useState(0);
+  const [ahoraTick, setAhoraTick] = useState(() => Date.now());
   
   // Búsqueda, Selección y Filtros
   const [busqueda, setBusqueda] = useState('');
@@ -19,8 +62,18 @@ const PantallaOfertas = () => {
   const [tipoDescuento, setTipoDescuento] = useState('porcentaje'); 
   const [valorDescuento, setValorDescuento] = useState('');
 
+  // Estados para Duración / Caducidad
+  const [tiempoCaducidad, setTiempoCaducidad] = useState('sin_limite'); // 'sin_limite', '1_hora', '1_dia', '3_dias', '1_semana', 'personalizado'
+  const [fechaPersonalizada, setFechaPersonalizada] = useState('');
+
+  // Estados para Categoría
   const [categoriaSeleccionada, setCategoriaSeleccionada] = useState('');
   const [porcentajeCategoria, setPorcentajeCategoria] = useState('');
+  const [tiempoCaducidadCategoria, setTiempoCaducidadCategoria] = useState('sin_limite');
+  const [fechaPersonalizadaCategoria, setFechaPersonalizadaCategoria] = useState('');
+
+  // Estado de procesamiento
+  const [procesandoAccion, setProcesandoAccion] = useState(false);
 
   const cargarDatos = () => {
     Promise.all([
@@ -28,25 +81,22 @@ const PantallaOfertas = () => {
       fetchConToken('/categorias').then(res => res.json()),
       fetchConToken('/productos/ofertas/cantidad').then(res => res.json()) 
     ])
-    .then(([dataProductos, dataCategorias, totalOfertas]) => { // 👇 2. Recibimos el 3er dato
-
+    .then(([dataProductos, dataCategorias, totalOfertas]) => {
       setProductos(dataProductos.content || []); 
       setCategorias(dataCategorias);
-      
-      // 👇 3. Guardamos el número exacto que viene de la base de datos
       setCantidadEnOferta(totalOfertas); 
-      
       setCargando(false);
     })
     .catch(err => {
       console.error("Error cargando datos:", err);
       setCargando(false);
     });
-  }
-
+  };
 
   useEffect(() => {
     cargarDatos();
+    const timer = setInterval(() => setAhoraTick(Date.now()), 30000);
+    return () => clearInterval(timer);
   }, []);
 
   const toggleSeleccion = (id) => {
@@ -70,17 +120,31 @@ const PantallaOfertas = () => {
     if (seleccionados.length > 1 && tipoDescuento === 'fijo') setTipoDescuento('porcentaje');
   }, [seleccionados, tipoDescuento]);
 
+  // Calcula la fecha ISO en UTC (con 'Z') según la opción seleccionada
+  const calcularFechaFin = (tipo, personalizada) => {
+    if (tipo === 'sin_limite') return null;
+    if (tipo === 'personalizado') {
+      return personalizada ? new Date(personalizada).toISOString() : null;
+    }
+    const opcion = OPCIONES_CADUCIDAD.find(o => o.value === tipo);
+    if (!opcion?.horas) return null;
+    return new Date(Date.now() + opcion.horas * 60 * 60 * 1000).toISOString();
+  };
 
   const aplicarOfertasManual = async (e) => {
     e.preventDefault();
     if (seleccionados.length === 0) return alert("Seleccioná al menos un producto.");
     if (!valorDescuento || valorDescuento <= 0) return alert("Ingresá un valor de descuento válido.");
 
+    const fechaFinOferta = calcularFechaFin(tiempoCaducidad, fechaPersonalizada);
+
     const ofertaDTO = {
       porcentaje: tipoDescuento === 'porcentaje' ? parseFloat(valorDescuento) : null,
-      precioFijo: tipoDescuento === 'fijo' ? parseFloat(valorDescuento) : null
+      precioFijo: tipoDescuento === 'fijo' ? parseFloat(valorDescuento) : null,
+      fechaFinOferta: fechaFinOferta
     };
 
+    setProcesandoAccion(true);
     try {
       const peticiones = seleccionados.map(id => 
         fetchConToken(`/productos/${id}/oferta`, {
@@ -89,13 +153,17 @@ const PantallaOfertas = () => {
         })
       );
       await Promise.all(peticiones);
-      alert(`¡Oferta aplicada a ${seleccionados.length} producto(s)!`);
+      alert(`¡Oferta aplicada con éxito a ${seleccionados.length} producto(s)!`);
       setSeleccionados([]); 
       setValorDescuento(''); 
+      setTiempoCaducidad('sin_limite');
+      setFechaPersonalizada('');
       cargarDatos(); 
     } catch (error) {
       console.error("Error aplicando ofertas:", error);
       alert("Hubo un error al procesar las ofertas.");
+    } finally {
+      setProcesandoAccion(false);
     }
   };
 
@@ -104,11 +172,18 @@ const PantallaOfertas = () => {
     if (!categoriaSeleccionada) return alert("Seleccioná una categoría.");
     if (!porcentajeCategoria || porcentajeCategoria <= 0) return alert("Ingresá un porcentaje válido.");
 
-    if (window.confirm(`¿Seguro que querés aplicar un ${porcentajeCategoria}% de descuento a toda esta categoría? Esta acción es transaccional y segura.`)) {
-      
+    const fechaFinOferta = calcularFechaFin(tiempoCaducidadCategoria, fechaPersonalizadaCategoria);
+
+    const textoCaducidad = tiempoCaducidadCategoria === 'sin_limite' 
+      ? 'sin fecha límite' 
+      : `hasta ${fechaFinOferta ? new Date(fechaFinOferta).toLocaleString() : 'la fecha elegida'}`;
+
+    if (window.confirm(`¿Seguro que querés aplicar un ${porcentajeCategoria}% de descuento a toda esta categoría (${textoCaducidad})?`)) {
+      setProcesandoAccion(true);
       const ofertaDTO = { 
         porcentaje: parseFloat(porcentajeCategoria), 
-        precioFijo: null 
+        precioFijo: null,
+        fechaFinOferta: fechaFinOferta
       };
 
       try {
@@ -121,6 +196,8 @@ const PantallaOfertas = () => {
           alert(`¡Éxito! Oferta masiva aplicada correctamente en el servidor.`);
           setCategoriaSeleccionada('');
           setPorcentajeCategoria('');
+          setTiempoCaducidadCategoria('sin_limite');
+          setFechaPersonalizadaCategoria('');
           cargarDatos(); 
         } else {
           alert("Hubo un error del lado del servidor al aplicar la oferta masiva.");
@@ -128,11 +205,13 @@ const PantallaOfertas = () => {
       } catch (error) {
         console.error("Error aplicando oferta masiva:", error);
         alert("Error de conexión con el servidor.");
+      } finally {
+        setProcesandoAccion(false);
       }
     }
   };
 
-  const quitarOferta = async (id) => {
+  const quitarOfertaIndividual = async (id) => {
     if (window.confirm("¿Quitar la oferta de este producto? Volverá a su precio original.")) {
       try {
         const response = await fetchConToken(`/productos/${id}/oferta`, { method: 'DELETE' });
@@ -146,26 +225,118 @@ const PantallaOfertas = () => {
     }
   };
 
+  // Quitar ofertas a todos los seleccionados
+  const quitarOfertasDeSeleccionados = async () => {
+    const productosSeleccionadosEnOferta = productos.filter(p => seleccionados.includes(p.id) && p.esOferta);
+    if (productosSeleccionadosEnOferta.length === 0) {
+      return alert("Ninguno de los productos seleccionados tiene una oferta activa.");
+    }
+
+    if (window.confirm(`¿Seguro que querés quitar la oferta a los ${productosSeleccionadosEnOferta.length} producto(s) seleccionados?`)) {
+      setProcesandoAccion(true);
+      try {
+        const ids = productosSeleccionadosEnOferta.map(p => p.id);
+        await quitarOfertasEnLote(ids);
+        alert(`¡Se retiraron las ofertas de ${ids.length} producto(s)!`);
+        setSeleccionados([]);
+        cargarDatos();
+      } catch (error) {
+        console.error("Error quitando ofertas seleccionadas:", error);
+        alert("Error al procesar la solicitud.");
+      } finally {
+        setProcesandoAccion(false);
+      }
+    }
+  };
+
+  // Quitar TODAS las ofertas de toda la tienda
+  const quitarTodasLasOfertasTienda = async () => {
+    if (cantidadEnOferta === 0) {
+      return alert("Actualmente no hay ninguna oferta activa en la tienda.");
+    }
+
+    if (window.confirm(`⚠️ ATENCIÓN: ¿Seguro que querés quitar TODAS las ofertas de la tienda (${cantidadEnOferta} productos)? Todos volverán a su precio original.`)) {
+      setProcesandoAccion(true);
+      try {
+        const res = await quitarTodasLasOfertas();
+        alert(`¡Listo! Se quitaron todas las ofertas (${res.cantidad} productos actualizados).`);
+        setSeleccionados([]);
+        cargarDatos();
+      } catch (error) {
+        console.error("Error quitando todas las ofertas:", error);
+        alert("Hubo un error al quitar todas las ofertas.");
+      } finally {
+        setProcesandoAccion(false);
+      }
+    }
+  };
+
+  // Helper para mostrar caducidad en la tabla interpretando UTC correctamente
+  const formatearCaducidad = (fechaStr) => {
+    if (!fechaStr) return null;
+    const isoUtc = /(Z|[+-]\d{2}:\d{2})$/.test(fechaStr) ? fechaStr : `${fechaStr}Z`;
+    const fin = new Date(isoUtc);
+    if (isNaN(fin.getTime())) return null;
+
+    const diffMs = fin.getTime() - ahoraTick;
+    if (diffMs <= 0) return { texto: 'Expirada', expiro: true };
+
+    const diffMinTotal = Math.ceil(diffMs / 60000);
+    const diffHorasTotal = Math.floor(diffMinTotal / 60);
+    const minRestantes = diffMinTotal % 60;
+    const diffDias = Math.floor(diffHorasTotal / 24);
+    const horasRestantes = diffHorasTotal % 24;
+
+    if (diffDias > 0) {
+      return {
+        texto: horasRestantes > 0 ? `Vence en ${diffDias}d ${horasRestantes}h` : `Vence en ${diffDias}d`,
+        expiro: false
+      };
+    }
+    if (diffHorasTotal > 0) {
+      return {
+        texto: minRestantes > 0 ? `Vence en ${diffHorasTotal}h ${minRestantes}m` : `Vence en ${diffHorasTotal}h`,
+        expiro: false
+      };
+    }
+    return { texto: `Vence en ${diffMinTotal} min`, expiro: false };
+  };
+
   return (
-    <div className="p-8 max-w-7xl mx-auto w-full font-sans">
+    <div className="p-4 md:p-8 max-w-7xl mx-auto w-full font-sans">
       
-      {/* CABECERA CON EL CONTADOR */}
+      {/* CABECERA CON CONTADOR Y ACCIÓN MASIVA */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
         <div>
           <h1 className="text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">Centro de Ofertas</h1>
-          <p className="text-slate-500 dark:text-slate-400 mt-1">Aplique descuentos individuales o masivos a su catálogo.</p>
+          <p className="text-slate-500 dark:text-slate-400 mt-1">Configurá descuentos temporales, con caducidad automática o masivos a todo tu catálogo.</p>
         </div>
         
-        {/* CONTADOR DE OFERTAS ACTIVAS */}
-        <div className="flex items-center gap-3 bg-amber-50 dark:bg-amber-900/20 px-5 py-3 rounded-xl border border-amber-200 dark:border-amber-800/50 shadow-sm">
-          <div className="bg-amber-500 text-white rounded-full p-1.5 flex items-center justify-center">
-            <span className="material-symbols-outlined text-[18px]">sell</span>
-          </div>
-          <div className="flex flex-col">
-            <span className="text-[10px] font-bold text-amber-600 dark:text-amber-500 uppercase tracking-widest">Activas Ahora</span>
-            <span className="font-black text-amber-700 dark:text-amber-400 text-lg leading-tight">
-              {cantidadEnOferta} Productos
-            </span>
+        <div className="flex flex-wrap items-center gap-3">
+          {/* BOTÓN QUITAR TODAS LAS OFERTAS DE LA TIENDA */}
+          {cantidadEnOferta > 0 && (
+            <button
+              onClick={quitarTodasLasOfertasTienda}
+              disabled={procesandoAccion}
+              className="flex items-center gap-2 bg-red-50 hover:bg-red-100 text-red-600 dark:bg-red-950/40 dark:hover:bg-red-900/50 dark:text-red-400 border border-red-200 dark:border-red-900 px-4 py-2.5 rounded-xl font-bold text-sm transition-all shadow-sm active:scale-95 disabled:opacity-50"
+              title="Quitar el precio de oferta a todos los productos de la tienda"
+            >
+              <span className="material-symbols-outlined text-[18px]">remove_shopping_cart</span>
+              Quitar todas las ofertas ({cantidadEnOferta})
+            </button>
+          )}
+
+          {/* CONTADOR DE OFERTAS ACTIVAS */}
+          <div className="flex items-center gap-3 bg-amber-50 dark:bg-amber-900/20 px-5 py-2.5 rounded-xl border border-amber-200 dark:border-amber-800/50 shadow-sm">
+            <div className="bg-amber-500 text-white rounded-full p-1.5 flex items-center justify-center">
+              <span className="material-symbols-outlined text-[18px]">sell</span>
+            </div>
+            <div className="flex flex-col">
+              <span className="text-[10px] font-bold text-amber-600 dark:text-amber-500 uppercase tracking-widest">Activas Ahora</span>
+              <span className="font-black text-amber-700 dark:text-amber-400 text-lg leading-tight">
+                {cantidadEnOferta} Productos
+              </span>
+            </div>
           </div>
         </div>
       </div>
@@ -187,13 +358,13 @@ const PantallaOfertas = () => {
                 onClick={() => setModoDescuento('manual')}
                 className={`flex-1 py-2 text-sm font-bold rounded-md transition-all ${modoDescuento === 'manual' ? 'bg-white dark:bg-slate-700 text-teal-600 shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'}`}
               >
-                Manual
+                Manual ({seleccionados.length})
               </button>
               <button 
                 onClick={() => setModoDescuento('categoria')}
                 className={`flex-1 py-2 text-sm font-bold rounded-md transition-all ${modoDescuento === 'categoria' ? 'bg-white dark:bg-slate-700 text-teal-600 shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'}`}
               >
-                Categoría Entera
+                Por Categoría
               </button>
             </div>
 
@@ -204,23 +375,23 @@ const PantallaOfertas = () => {
               seleccionados.length === 0 ? (
                 <div className="text-center py-8 px-4 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-100 dark:border-slate-800 animate-fade-in">
                   <span className="material-symbols-outlined text-4xl text-slate-300 dark:text-slate-600 mb-2">touch_app</span>
-                  <p className="text-sm text-slate-500 font-medium">Seleccione uno o más productos de la tabla para aplicar una oferta.</p>
+                  <p className="text-sm text-slate-500 font-medium">Seleccioná uno o más productos de la tabla para aplicarles una oferta o quitarla en lote.</p>
                 </div>
               ) : (
-                <form onSubmit={aplicarOfertasManual} className="space-y-6 animate-fade-in">
+                <form onSubmit={aplicarOfertasManual} className="space-y-5 animate-fade-in">
                   <div className="bg-teal-50 dark:bg-teal-900/20 p-4 rounded-lg border border-teal-100 dark:border-teal-800/30 flex items-center justify-between">
-                    <span className="text-sm font-bold text-teal-800 dark:text-teal-300">Productos seleccionados:</span>
+                    <span className="text-sm font-bold text-teal-800 dark:text-teal-300">Seleccionados:</span>
                     <span className="bg-teal-600 text-white text-xs font-black px-2.5 py-1 rounded-full">{seleccionados.length}</span>
                   </div>
 
-                  <div className="space-y-3">
+                  <div className="space-y-2">
                     <label className="text-xs font-bold text-slate-500 uppercase tracking-widest">Tipo de Oferta</label>
                     <div className="flex gap-4">
                       <label className="flex items-center gap-2 cursor-pointer">
                         <input type="radio" name="tipo" value="porcentaje" checked={tipoDescuento === 'porcentaje'} onChange={() => setTipoDescuento('porcentaje')} className="text-teal-600 focus:ring-teal-500" />
                         <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Porcentaje (%)</span>
                       </label>
-                      <label className={`flex items-center gap-2 ${seleccionados.length > 1 ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`} title={seleccionados.length > 1 ? "Solo disponible para 1 producto" : ""}>
+                      <label className={`flex items-center gap-2 ${seleccionados.length > 1 ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`} title={seleccionados.length > 1 ? "Precio fijo solo disponible para 1 producto individual" : ""}>
                         <input type="radio" name="tipo" value="fijo" checked={tipoDescuento === 'fijo'} onChange={() => setTipoDescuento('fijo')} disabled={seleccionados.length > 1} className="text-teal-600 focus:ring-teal-500 disabled:bg-slate-200" />
                         <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Precio Fijo ($)</span>
                       </label>
@@ -235,28 +406,61 @@ const PantallaOfertas = () => {
                       <span className="absolute inset-y-0 left-0 pl-4 flex items-center text-slate-400 font-bold">
                         {tipoDescuento === 'porcentaje' ? '%' : '$'}
                       </span>
-                      <input type="number" step="0.01" required value={valorDescuento} onChange={(e) => setValorDescuento(e.target.value)} placeholder={tipoDescuento === 'porcentaje' ? "Ej: 15" : "Ej: 999.99"} className="w-full pl-8 pr-4 py-3 bg-slate-50 dark:bg-slate-800 border-none rounded-xl focus:ring-2 focus:ring-teal-500 text-slate-900 dark:text-white font-bold transition-all text-lg" />
+                      <input 
+                        type="number" 
+                        step="0.01" 
+                        required 
+                        value={valorDescuento} 
+                        onChange={(e) => setValorDescuento(e.target.value)} 
+                        placeholder={tipoDescuento === 'porcentaje' ? "Ej: 15" : "Ej: 999.99"} 
+                        className="w-full pl-8 pr-4 py-3 bg-slate-50 dark:bg-slate-800 border-none rounded-xl focus:ring-2 focus:ring-teal-500 text-slate-900 dark:text-white font-bold transition-all text-lg" 
+                      />
                     </div>
                   </div>
 
-                  <button type="submit" className="w-full flex items-center justify-center gap-2 bg-teal-600 hover:bg-teal-700 text-white font-bold py-4 px-4 rounded-xl transition-all shadow-lg shadow-teal-500/20 active:scale-95">
-                    <span className="material-symbols-outlined" style={{fontVariationSettings: "'FILL' 1"}}>check_circle</span>
-                    Aplicar Oferta
-                  </button>
+                  {/* CADUCIDAD / TIEMPO LÍMITE */}
+                  <SelectorCaducidad
+                    tiempo={tiempoCaducidad}
+                    setTiempo={setTiempoCaducidad}
+                    fecha={fechaPersonalizada}
+                    setFecha={setFechaPersonalizada}
+                  />
+
+                  <div className="flex flex-col gap-2 pt-2">
+                    <button 
+                      type="submit" 
+                      disabled={procesandoAccion}
+                      className="w-full flex items-center justify-center gap-2 bg-teal-600 hover:bg-teal-700 text-white font-bold py-3.5 px-4 rounded-xl transition-all shadow-lg shadow-teal-500/20 active:scale-95 disabled:opacity-50"
+                    >
+                      <span className="material-symbols-outlined" style={{fontVariationSettings: "'FILL' 1"}}>check_circle</span>
+                      Aplicar Oferta
+                    </button>
+
+                    {/* BOTÓN QUITAR OFERTA A SELECCIONADOS */}
+                    <button
+                      type="button"
+                      onClick={quitarOfertasDeSeleccionados}
+                      disabled={procesandoAccion}
+                      className="w-full flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 font-semibold py-2.5 px-4 rounded-xl text-xs transition-all active:scale-95 disabled:opacity-50"
+                    >
+                      <span className="material-symbols-outlined text-[16px]">close</span>
+                      Quitar oferta a los seleccionados
+                    </button>
+                  </div>
                 </form>
               )
             )}
 
             {/* ======================================================= */}
-            {/* MODO CATEGORÍA ENTERA (CONEXIÓN AL BACKEND) */}
+            {/* MODO CATEGORÍA ENTERA */}
             {/* ======================================================= */}
             {modoDescuento === 'categoria' && (
-              <form onSubmit={aplicarOfertaCategoria} className="space-y-6 animate-fade-in">
+              <form onSubmit={aplicarOfertaCategoria} className="space-y-5 animate-fade-in">
                 
                 <div className="bg-indigo-50 dark:bg-indigo-900/20 p-4 rounded-lg border border-indigo-100 dark:border-indigo-800/30">
                   <p className="text-xs font-medium text-indigo-800 dark:text-indigo-300 flex items-start gap-2">
                     <span className="material-symbols-outlined text-[16px]">bolt</span>
-                    Lanzar una oferta masiva a toda una categoría. Esto aplicara el porcentaje de descuento que desees a toda una categoria.
+                    Lanzar una oferta masiva a toda una categoría completa con o sin tiempo de vencimiento.
                   </p>
                 </div>
 
@@ -266,7 +470,7 @@ const PantallaOfertas = () => {
                     required
                     value={categoriaSeleccionada}
                     onChange={(e) => setCategoriaSeleccionada(e.target.value)}
-                    className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border-none rounded-xl focus:ring-2 focus:ring-teal-500 text-slate-900 dark:text-white font-bold transition-all outline-none"
+                    className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-teal-500 text-slate-900 dark:text-white font-bold transition-all outline-none"
                   >
                     <option value="">-- Seleccionar Categoría --</option>
                     {categorias.map(cat => (
@@ -284,12 +488,24 @@ const PantallaOfertas = () => {
                       value={porcentajeCategoria} 
                       onChange={(e) => setPorcentajeCategoria(e.target.value)} 
                       placeholder="Ej: 20" 
-                      className="w-full pl-8 pr-4 py-3 bg-slate-50 dark:bg-slate-800 border-none rounded-xl focus:ring-2 focus:ring-teal-500 text-slate-900 dark:text-white font-bold transition-all text-lg outline-none" 
+                      className="w-full pl-8 pr-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-teal-500 text-slate-900 dark:text-white font-bold transition-all text-lg outline-none" 
                     />
                   </div>
                 </div>
 
-                <button type="submit" className="w-full flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-4 px-4 rounded-xl transition-all shadow-lg shadow-indigo-500/20 active:scale-95">
+                {/* CADUCIDAD EN CATEGORÍA */}
+                <SelectorCaducidad
+                  tiempo={tiempoCaducidadCategoria}
+                  setTiempo={setTiempoCaducidadCategoria}
+                  fecha={fechaPersonalizadaCategoria}
+                  setFecha={setFechaPersonalizadaCategoria}
+                />
+
+                <button 
+                  type="submit" 
+                  disabled={procesandoAccion}
+                  className="w-full flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3.5 px-4 rounded-xl transition-all shadow-lg shadow-indigo-500/20 active:scale-95 disabled:opacity-50"
+                >
                   <span className="material-symbols-outlined" style={{fontVariationSettings: "'FILL' 1"}}>check_circle</span>
                   Lanzar Oferta Masiva
                 </button>
@@ -303,27 +519,48 @@ const PantallaOfertas = () => {
         <div className="lg:col-span-8">
           <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden flex flex-col h-full">
             
-            {/* CABECERA DE LA TABLA (Buscador + Botón Filtro) */}
-            <div className="p-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 flex flex-col sm:flex-row gap-3">
+            {/* CABECERA DE LA TABLA (Buscador + Acciones de Selección) */}
+            <div className="p-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
               
               {/* Buscador */}
               <div className="relative flex-1">
                 <span className="material-symbols-outlined absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400 text-lg">search</span>
-                <input type="text" placeholder="Buscar producto o código..." value={busqueda} onChange={(e) => setBusqueda(e.target.value)} className="block w-full pl-10 pr-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg text-sm bg-white dark:bg-slate-900 focus:ring-2 focus:ring-teal-500 outline-none transition-all"/>
+                <input 
+                  type="text" 
+                  placeholder="Buscar producto o código de barra..." 
+                  value={busqueda} 
+                  onChange={(e) => setBusqueda(e.target.value)} 
+                  className="block w-full pl-10 pr-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg text-sm bg-white dark:bg-slate-900 focus:ring-2 focus:ring-teal-500 outline-none transition-all"
+                />
               </div>
 
-              {/* BOTÓN DE FILTRO: SOLO OFERTAS */}
-              <button 
-                onClick={() => setMostrarSoloOfertas(!mostrarSoloOfertas)}
-                className={`px-4 py-2 rounded-lg text-sm font-bold flex items-center justify-center gap-2 border transition-all ${
-                  mostrarSoloOfertas 
-                  ? 'bg-amber-100 text-amber-700 border-amber-300 dark:bg-amber-900/40 dark:border-amber-700 dark:text-amber-400' 
-                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700'
-                }`}
-              >
-                <span className="material-symbols-outlined text-[18px]">sell</span>
-                {mostrarSoloOfertas ? 'Viendo solo ofertas' : 'Ver solo ofertas'}
-              </button>
+              <div className="flex items-center gap-2">
+                {/* BOTÓN QUITAR OFERTAS EN LOTE SI HAY SELECCIONADOS */}
+                {seleccionados.length > 0 && (
+                  <button
+                    onClick={quitarOfertasDeSeleccionados}
+                    disabled={procesandoAccion}
+                    className="px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 dark:bg-red-950/40 dark:text-red-400 dark:border-red-900 transition-all"
+                    title="Quitar oferta a los seleccionados"
+                  >
+                    <span className="material-symbols-outlined text-[16px]">close</span>
+                    Quitar ({seleccionados.length})
+                  </button>
+                )}
+
+                {/* BOTÓN DE FILTRO: SOLO OFERTAS */}
+                <button 
+                  onClick={() => setMostrarSoloOfertas(!mostrarSoloOfertas)}
+                  className={`px-4 py-2 rounded-lg text-sm font-bold flex items-center justify-center gap-2 border transition-all ${
+                    mostrarSoloOfertas 
+                    ? 'bg-amber-100 text-amber-700 border-amber-300 dark:bg-amber-900/40 dark:border-amber-700 dark:text-amber-400' 
+                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700'
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-[18px]">sell</span>
+                  {mostrarSoloOfertas ? 'Viendo solo ofertas' : 'Ver solo ofertas'}
+                </button>
+              </div>
             </div>
             
             <div className="overflow-x-auto">
@@ -331,28 +568,38 @@ const PantallaOfertas = () => {
                 <thead>
                   <tr className="border-b border-slate-100 dark:border-slate-800 text-xs font-bold text-slate-500 uppercase tracking-widest bg-white dark:bg-slate-900">
                     <th className="px-6 py-4 w-12 text-center">
-                      <input type="checkbox" className="rounded border-slate-300 text-teal-600 focus:ring-teal-500 cursor-pointer" checked={productosFiltrados.length > 0 && seleccionados.length === productosFiltrados.length} onChange={toggleSeleccionarTodos}/>
+                      <input 
+                        type="checkbox" 
+                        className="rounded border-slate-300 text-teal-600 focus:ring-teal-500 cursor-pointer" 
+                        checked={productosFiltrados.length > 0 && seleccionados.length === productosFiltrados.length} 
+                        onChange={toggleSeleccionarTodos}
+                        title="Seleccionar todos los productos visibles"
+                      />
                     </th>
                     <th className="px-6 py-4">Producto</th>
                     <th className="px-6 py-4">Categoría</th>
                     <th className="px-6 py-4">Precios</th>
+                    <th className="px-6 py-4 text-center">Caducidad</th>
                     <th className="px-6 py-4 text-center">Acción</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {cargando ? (
-                    <tr><td colSpan="5" className="text-center py-12 text-slate-500">Cargando catálogo...</td></tr>
+                    <tr><td colSpan="6" className="text-center py-12 text-slate-500">Cargando catálogo...</td></tr>
                   ) : productosFiltrados.length === 0 ? (
                     <tr>
-                      <td colSpan="5" className="text-center py-12 text-slate-500 flex flex-col items-center justify-center">
-                        <span className="material-symbols-outlined text-4xl text-slate-300 mb-2">search_off</span>
-                        <p>{mostrarSoloOfertas ? 'No hay productos en oferta actualmente.' : 'No se encontraron productos.'}</p>
+                      <td colSpan="6" className="text-center py-12 text-slate-500">
+                        <div className="flex flex-col items-center justify-center gap-1">
+                          <span className="material-symbols-outlined text-4xl text-slate-300 mb-1">search_off</span>
+                          <p>{mostrarSoloOfertas ? 'No hay productos en oferta actualmente.' : 'No se encontraron productos.'}</p>
+                        </div>
                       </td>
                     </tr>
                   ) : (
                     productosFiltrados.map(prod => {
                       const estaSeleccionado = seleccionados.includes(prod.id);
                       const estaEnOferta = prod.precioOferta != null && prod.precioOferta > 0;
+                      const caducidad = estaEnOferta ? formatearCaducidad(prod.fechaFinOferta) : null;
 
                       return (
                         <tr key={prod.id} className={`transition-colors group ${estaSeleccionado ? 'bg-teal-50 dark:bg-teal-900/10' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}>
@@ -395,9 +642,35 @@ const PantallaOfertas = () => {
                             </div>
                           </td>
 
+                          {/* CADUCIDAD */}
+                          <td className="px-6 py-4 text-center">
+                            {estaEnOferta ? (
+                              caducidad ? (
+                                <span className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                                  caducidad.expiro 
+                                    ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400' 
+                                    : 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300'
+                                }`}>
+                                  <span className="material-symbols-outlined text-[13px]">schedule</span>
+                                  {caducidad.texto}
+                                </span>
+                              ) : (
+                                <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-500">
+                                  Permanente
+                                </span>
+                              )
+                            ) : (
+                              <span className="text-slate-300 dark:text-slate-700 text-xs">-</span>
+                            )}
+                          </td>
+
                           <td className="px-6 py-4 text-center">
                             {estaEnOferta && (
-                              <button onClick={() => quitarOferta(prod.id)} className="p-1.5 text-slate-400 hover:text-red-500 transition-colors rounded-lg hover:bg-red-50 dark:hover:bg-red-900/30 opacity-0 group-hover:opacity-100" title="Quitar Oferta">
+                              <button 
+                                onClick={() => quitarOfertaIndividual(prod.id)} 
+                                className="p-1.5 text-slate-400 hover:text-red-500 transition-colors rounded-lg hover:bg-red-50 dark:hover:bg-red-900/30 opacity-70 group-hover:opacity-100" 
+                                title="Quitar Oferta"
+                              >
                                 <span className="material-symbols-outlined text-[18px]">close</span>
                               </button>
                             )}

@@ -167,6 +167,11 @@ public class ProductoServiceImp implements ProductoService {
 
     @Override
     public Producto aplicarOferta(Long id, Double porcentaje, Double precioFijo) {
+        return aplicarOferta(id, porcentaje, precioFijo, null);
+    }
+
+    @Override
+    public Producto aplicarOferta(Long id, Double porcentaje, Double precioFijo, java.time.LocalDateTime fechaFinOferta) {
         Producto producto = obtenerPorId(id);
 
         if (producto.getPrecio() != null) {
@@ -177,6 +182,7 @@ public class ProductoServiceImp implements ProductoService {
                 producto.setPrecioOferta(Math.round((producto.getPrecio() - descuento) * 100.0) / 100.0);
             }
             producto.setEsOferta(true);
+            producto.setFechaFinOferta(fechaFinOferta);
             return productoRepository.save(producto);
         }
         throw new RuntimeException("El producto no tiene un precio base para aplicar oferta.");
@@ -187,20 +193,42 @@ public class ProductoServiceImp implements ProductoService {
         Producto producto = obtenerPorId(id);
         producto.setEsOferta(false);
         producto.setPrecioOferta(null);
+        producto.setFechaFinOferta(null);
         return productoRepository.save(producto);
     }
 
     @Transactional
     @Override
     public void aplicarOfertaMasiva(Long categoriaId, Double porcentaje) {
+        aplicarOfertaMasiva(categoriaId, porcentaje, null);
+    }
+
+    @Transactional
+    @Override
+    public void aplicarOfertaMasiva(Long categoriaId, Double porcentaje, java.time.LocalDateTime fechaFinOferta) {
         Long negocioId = authService.obtenerNegocioDelUsuarioActual().getId();
 
         // Buscamos las categorías filtrando también por el negocio correspondiente
         List<Producto> productos = productoRepository.buscarPorCategoriaMadreAndNegocioId(categoriaId, negocioId);
 
         for (Producto producto : productos) {
-            aplicarOferta(producto.getId(), porcentaje, null);
+            aplicarOferta(producto.getId(), porcentaje, null, fechaFinOferta);
         }
+    }
+
+    @Transactional
+    @Override
+    public int quitarTodasLasOfertas() {
+        Long negocioId = authService.obtenerNegocioDelUsuarioActual().getId();
+        return productoRepository.quitarTodasLasOfertasPorNegocio(negocioId);
+    }
+
+    @Transactional
+    @Override
+    public int quitarOfertasSeleccionadas(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) return 0;
+        Long negocioId = authService.obtenerNegocioDelUsuarioActual().getId();
+        return productoRepository.quitarOfertasPorIdsYNegocio(ids, negocioId);
     }
 
 

@@ -9,6 +9,12 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+
 
 @RestController
 @RequestMapping("/api/productos")
@@ -122,6 +128,10 @@ public class ProductoController {
         }
     }
 
+    private LocalDateTime toUtcLocalDateTime(Instant instant) {
+        return instant != null ? LocalDateTime.ofInstant(instant, ZoneOffset.UTC) : null;
+    }
+
     // Endpoint Admin: PUT /api/productos/categoria/{categoriaId}/oferta
     @PutMapping("/categoria/{categoriaId}/oferta")
     public ResponseEntity<String> aplicarOfertaPorCategoria(
@@ -132,7 +142,7 @@ public class ProductoController {
             return ResponseEntity.badRequest().body("Las ofertas masivas solo aceptan porcentaje.");
         }
 
-        productoService.aplicarOfertaMasiva(categoriaId, ofertaDTO.getPorcentaje());
+        productoService.aplicarOfertaMasiva(categoriaId, ofertaDTO.getPorcentaje(), toUtcLocalDateTime(ofertaDTO.getFechaFinOferta()));
 
         return ResponseEntity.ok("Oferta masiva aplicada correctamente");
     }
@@ -144,7 +154,12 @@ public class ProductoController {
             @PathVariable Long id,
             @RequestBody OfertaDTO ofertaDTO) {
 
-        Producto producto = productoService.aplicarOferta(id, ofertaDTO.getPorcentaje(), ofertaDTO.getPrecioFijo());
+        Producto producto = productoService.aplicarOferta(
+                id,
+                ofertaDTO.getPorcentaje(),
+                ofertaDTO.getPrecioFijo(),
+                toUtcLocalDateTime(ofertaDTO.getFechaFinOferta())
+        );
 
         if (producto != null) {
             return ResponseEntity.ok(producto);
@@ -161,6 +176,20 @@ public class ProductoController {
             return ResponseEntity.ok(producto);
         }
         return ResponseEntity.notFound().build();
+    }
+
+    // Endpoint Admin: DELETE /api/productos/ofertas/todas
+    @DeleteMapping("/ofertas/todas")
+    public ResponseEntity<?> quitarTodasLasOfertas() {
+        int afectadas = productoService.quitarTodasLasOfertas();
+        return ResponseEntity.ok(java.util.Map.of("mensaje", "Se quitaron todas las ofertas", "cantidad", afectadas));
+    }
+
+    // Endpoint Admin: POST /api/productos/ofertas/quitar-lote
+    @PostMapping("/ofertas/quitar-lote")
+    public ResponseEntity<?> quitarOfertasEnLote(@RequestBody List<Long> ids) {
+        int afectadas = productoService.quitarOfertasSeleccionadas(ids);
+        return ResponseEntity.ok(Map.of("mensaje", "Se quitaron las ofertas seleccionadas", "cantidad", afectadas));
     }
 
     @GetMapping("/ofertas/cantidad")
@@ -209,6 +238,7 @@ public class ProductoController {
                     p.getPrecio(),
                     p.getEsOferta(),
                     p.getPrecioOferta(),
+                    p.getFechaFinOferta(),
                     p.getImagenUrl(),
                     p.getCodigoBarra(),
                     p.getStock()
@@ -239,6 +269,7 @@ public class ProductoController {
                     p.getPrecio(),
                     p.getEsOferta(),
                     p.getPrecioOferta(),
+                    p.getFechaFinOferta(),
                     p.getImagenUrl(),
                     p.getCodigoBarra(),
                     p.getStock()
@@ -265,6 +296,7 @@ public class ProductoController {
                     p.getPrecio(),
                     p.getEsOferta(),
                     p.getPrecioOferta(),
+                    p.getFechaFinOferta(),
                     p.getImagenUrl(),
                     p.getCodigoBarra(),
                     p.getStock()

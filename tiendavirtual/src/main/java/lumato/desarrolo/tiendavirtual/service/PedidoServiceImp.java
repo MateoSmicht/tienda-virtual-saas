@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Optional;
@@ -129,7 +130,11 @@ public class PedidoServiceImp implements PedidoService {
             }
 
             Double precioACobrar = productoActualizado.getPrecio();
-            if (productoActualizado.getEsOferta() && productoActualizado.getPrecioOferta() != null) {
+            boolean ofertaVigente = Boolean.TRUE.equals(productoActualizado.getEsOferta())
+                    && productoActualizado.getPrecioOferta() != null
+                    && (productoActualizado.getFechaFinOferta() == null
+                        || productoActualizado.getFechaFinOferta().isAfter(LocalDateTime.now(ZoneOffset.UTC)));
+            if (ofertaVigente) {
                 precioACobrar = productoActualizado.getPrecioOferta();
             }
 
@@ -186,7 +191,9 @@ public class PedidoServiceImp implements PedidoService {
         }
 
         if (pedidoGuardado.getMetodoPago().name().equals("MERCADO_PAGO")) {
-            String link = mercadoPagoService.crearLinkDePago(pedidoGuardado, origin);
+            String link = (origin != null && !origin.isBlank())
+                    ? mercadoPagoService.crearLinkDePago(pedidoGuardado, origin)
+                    : mercadoPagoService.crearLinkDePago(pedidoGuardado);
             if (link == null) {
                 throw new RuntimeException("No se pudo generar el link de pago con Mercado Pago. Verificá las credenciales de la tienda.");
             }

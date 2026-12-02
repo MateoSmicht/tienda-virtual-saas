@@ -218,8 +218,35 @@ export const PantallaMisPedidos = ({ tiendaSlug }) => {
                                                 })}
                                             </div>
 
-                                            {/* Resumen extra (Envío / Método de pago) */}
+                                            {/* Resumen extra (Envío / Servicio / Método de pago) */}
                                             <div className="mt-4 pt-4 border-t border-dashed border-slate-200 dark:border-slate-700 space-y-3">
+                                                {(pedido.costoEnvio > 0 || pedido.costoServicio > 0) && (
+                                                    <div className="bg-slate-50 dark:bg-slate-800/40 rounded-xl p-3 space-y-1.5 text-xs">
+                                                        <div className="flex justify-between text-slate-500">
+                                                            <span>Subtotal productos</span>
+                                                            <span className="font-semibold text-slate-700 dark:text-slate-300">
+                                                                {formatPrice((pedido.total || 0) - (pedido.costoEnvio || 0) - (pedido.costoServicio || 0))}
+                                                            </span>
+                                                        </div>
+                                                        {pedido.costoEnvio > 0 && (
+                                                            <div className="flex justify-between text-slate-500">
+                                                                <span>Costo de envío</span>
+                                                                <span className="font-semibold text-slate-700 dark:text-slate-300">{formatPrice(pedido.costoEnvio)}</span>
+                                                            </div>
+                                                        )}
+                                                        {pedido.costoServicio > 0 && (
+                                                            <div className="flex justify-between text-slate-500">
+                                                                <span>Cargo de servicio</span>
+                                                                <span className="font-semibold text-slate-700 dark:text-slate-300">{formatPrice(pedido.costoServicio)}</span>
+                                                            </div>
+                                                        )}
+                                                        <div className="pt-1.5 border-t border-slate-200 dark:border-slate-700 flex justify-between font-black text-slate-900 dark:text-white text-sm">
+                                                            <span>Total</span>
+                                                            <span className="text-primary">{formatPrice(pedido.total)}</span>
+                                                        </div>
+                                                    </div>
+                                                )}
+
                                                 <div className="flex justify-between items-center">
                                                     <p className="text-xs text-slate-500">
                                                         Método de pago: <strong className="text-slate-700 dark:text-slate-300">{pedido.metodoPago?.replace('_', ' ')}</strong>

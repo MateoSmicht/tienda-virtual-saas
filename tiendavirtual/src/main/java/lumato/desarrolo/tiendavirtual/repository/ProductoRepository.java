@@ -2,15 +2,16 @@ package lumato.desarrolo.tiendavirtual.repository;
 
 import jakarta.validation.constraints.NotBlank;
 import lumato.desarrolo.tiendavirtual.model.Producto;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -81,6 +82,17 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
             @Param("negocioId") Long negocioId
     );
 
+    @Modifying
+    @Transactional
+    @Query("UPDATE Producto p SET p.esOferta = false, p.precioOferta = null, p.fechaFinOferta = null WHERE p.negocio.id = :negocioId AND p.esOferta = true")
+    int quitarTodasLasOfertasPorNegocio(@Param("negocioId") Long negocioId);
+
+    @Modifying
+    @Transactional
+    @Query("UPDATE Producto p SET p.esOferta = false, p.precioOferta = null, p.fechaFinOferta = null WHERE p.negocio.id = :negocioId AND p.id IN :ids")
+    int quitarOfertasPorIdsYNegocio(@Param("ids") List<Long> ids, @Param("negocioId") Long negocioId);
+
+    List<Producto> findByEsOfertaTrueAndFechaFinOfertaBefore(LocalDateTime ahora);
 
     Optional<Producto> findFirstByCodigoBarra(String codigoBarras);
     Page<Producto> findByNegocioIdAndDisponibleTrueAndEsOfertaTrue(Long negocioId, Pageable pageable);

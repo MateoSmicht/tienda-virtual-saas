@@ -1,11 +1,14 @@
 package lumato.desarrolo.tiendavirtual.model;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
 import org.antlr.v4.runtime.misc.NotNull;
+
+import java.time.LocalDateTime;
 
 @Entity
 @Data
@@ -39,6 +42,9 @@ public class Producto {
     private Boolean disponible = true;
     private Boolean esOferta = false;
     private Double precioOferta;
+
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss'Z'")
+    private LocalDateTime fechaFinOferta;
 
     @ManyToOne
     @JoinColumn(name = "subcategoria_id", nullable = false)
