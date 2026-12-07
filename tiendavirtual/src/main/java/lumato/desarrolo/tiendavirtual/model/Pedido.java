@@ -1,7 +1,5 @@
 package lumato.desarrolo.tiendavirtual.model;
 
-
-
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
@@ -26,6 +24,8 @@ public class Pedido {
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss")
     private LocalDateTime fechaPedido;
     private Double total;
+    private Double costoEnvio = 0.0;
+    private Double costoServicio = 0.0;
 
     @Enumerated(EnumType.STRING)
     private MetodoPago metodoPago; // EFECTIVO, TRANSFERENCIA, MERCADO_PAGO
@@ -35,7 +35,6 @@ public class Pedido {
     @ManyToOne
     @JoinColumn(name = "usuario_id", nullable = true)
     private Usuario usuario;
-
 
     @OneToMany(mappedBy = "pedido", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<DetallePedido> detalles = new ArrayList<>();
@@ -48,7 +47,8 @@ public class Pedido {
     @Column(columnDefinition = "TEXT")
     private String mensaje;
 
-    // Antes de guardar por primera vez en MySQL, seteamos la fecha y el estado inicial
+    // Antes de guardar por primera vez en MySQL, seteamos la fecha y el estado
+    // inicial
     @PrePersist
     public void prePersist() {
         this.fechaPedido = LocalDateTime.now();

@@ -5,7 +5,17 @@ const PantallaEstadisticas = () => {
   // ==========================================
   // ESTADOS (Datos del Backend)
   // ==========================================
-  const [kpis, setKpis] = useState({ ingresosMes: 0, porcentajeMes: 0, ventasHoy: 0, porcentajeHoy: 0 });
+  const [kpis, setKpis] = useState({
+    ingresosMes: 0,
+    porcentajeMes: 0,
+    ventasHoy: 0,
+    porcentajeHoy: 0,
+    enviosMes: 0,
+    serviciosMes: 0,
+    enviosHistorico: 0,
+    serviciosHistorico: 0
+  });
+  const [cargosPeriodo, setCargosPeriodo] = useState({ totalEnvio: 0, totalServicio: 0, totalCargos: 0 });
   const [datosGrafico, setDatosGrafico] = useState([]);
   const [topProductosVendidos, setTopProductosVendidos] = useState([]);
   
@@ -93,12 +103,14 @@ const PantallaEstadisticas = () => {
     const cargarPeriodo = async () => {
       setCargandoPeriodo(true);
       try {
-        const [resGrafico, resTop] = await Promise.all([
+        const [resGrafico, resTop, resCargos] = await Promise.all([
           fetchConToken(`/estadisticas/grafico?fechaInicio=${fechaInicio}&fechaFin=${fechaFin}`).then(r => r.json()),
-          fetchConToken(`/estadisticas/top-productos?fechaInicio=${fechaInicio}&fechaFin=${fechaFin}`).then(r => r.json())
+          fetchConToken(`/estadisticas/top-productos?fechaInicio=${fechaInicio}&fechaFin=${fechaFin}`).then(r => r.json()),
+          fetchConToken(`/estadisticas/cargos-periodo?fechaInicio=${fechaInicio}&fechaFin=${fechaFin}`).then(r => r.ok ? r.json() : { totalEnvio: 0, totalServicio: 0, totalCargos: 0 })
         ]);
         setDatosGrafico(resGrafico);
         setTopProductosVendidos(resTop);
+        setCargosPeriodo(resCargos || { totalEnvio: 0, totalServicio: 0, totalCargos: 0 });
       } catch (error) {
         console.error("Error cargando estadísticas del periodo:", error);
       } finally {
@@ -209,12 +221,12 @@ const PantallaEstadisticas = () => {
       {/* ========================================== */}
       {/* TARJETAS DE RESUMEN GLOBALES               */}
       {/* ========================================== */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
           <div className="flex justify-between items-start">
             <div>
               <p className="text-sm font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">Ingresos del Mes</p>
-              <h3 className="text-4xl font-black mt-2 text-slate-900 dark:text-white">${kpis.ingresosMes?.toLocaleString('es-AR', { minimumFractionDigits: 2 })}</h3>
+              <h3 className="text-3xl font-black mt-2 text-slate-900 dark:text-white">${(kpis.ingresosMes || 0).toLocaleString('es-AR', { minimumFractionDigits: 2 })}</h3>
             </div>
             <div className="p-3 bg-teal-50 dark:bg-teal-900/20 text-teal-600 rounded-xl">
               <span className="material-symbols-outlined text-[28px]">account_balance_wallet</span>
@@ -233,7 +245,7 @@ const PantallaEstadisticas = () => {
           <div className="flex justify-between items-start">
             <div>
               <p className="text-sm font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">Ventas de Hoy</p>
-              <h3 className="text-4xl font-black mt-2 text-slate-900 dark:text-white">{kpis.ventasHoy} <span className="text-xl text-slate-400 font-medium">pedidos</span></h3>
+              <h3 className="text-3xl font-black mt-2 text-slate-900 dark:text-white">{kpis.ventasHoy} <span className="text-lg text-slate-400 font-medium">pedidos</span></h3>
             </div>
             <div className="p-3 bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 rounded-xl">
               <span className="material-symbols-outlined text-[28px]">shopping_bag</span>
@@ -245,6 +257,38 @@ const PantallaEstadisticas = () => {
               {Math.abs(kpis.porcentajeHoy || 0).toFixed(1)}%
             </span>
             <span className="text-slate-400 text-xs font-medium">vs. ayer</span>
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+          <div className="flex justify-between items-start">
+            <div>
+              <p className="text-sm font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">Costos de Envío (Mes)</p>
+              <h3 className="text-3xl font-black mt-2 text-slate-900 dark:text-white">${(kpis.enviosMes || 0).toLocaleString('es-AR', { minimumFractionDigits: 2 })}</h3>
+            </div>
+            <div className="p-3 bg-sky-50 dark:bg-sky-900/20 text-sky-600 rounded-xl">
+              <span className="material-symbols-outlined text-[28px]">local_shipping</span>
+            </div>
+          </div>
+          <div className="mt-6 flex items-center justify-between gap-2 text-xs">
+            <span className="text-slate-400 font-medium">Acumulado histórico:</span>
+            <span className="font-bold text-sky-600 dark:text-sky-400">${(kpis.enviosHistorico || 0).toLocaleString('es-AR', { minimumFractionDigits: 2 })}</span>
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+          <div className="flex justify-between items-start">
+            <div>
+              <p className="text-sm font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">Costos de Servicio (Mes)</p>
+              <h3 className="text-3xl font-black mt-2 text-slate-900 dark:text-white">${(kpis.serviciosMes || 0).toLocaleString('es-AR', { minimumFractionDigits: 2 })}</h3>
+            </div>
+            <div className="p-3 bg-amber-50 dark:bg-amber-900/20 text-amber-600 rounded-xl">
+              <span className="material-symbols-outlined text-[28px]">receipt_long</span>
+            </div>
+          </div>
+          <div className="mt-6 flex items-center justify-between gap-2 text-xs">
+            <span className="text-slate-400 font-medium">Acumulado histórico:</span>
+            <span className="font-bold text-amber-600 dark:text-amber-400">${(kpis.serviciosHistorico || 0).toLocaleString('es-AR', { minimumFractionDigits: 2 })}</span>
           </div>
         </div>
       </div>
@@ -301,14 +345,26 @@ const PantallaEstadisticas = () => {
               </div>
             )}
 
-            <div className="flex items-start justify-between mb-8 z-0">
+            <div className="flex flex-wrap items-start justify-between gap-4 mb-8 z-0">
               <div>
                 <h4 className="text-lg font-bold text-slate-900 dark:text-white">{esMismoDia ? 'Ventas por Hora' : 'Evolución Diaria'}</h4>
                 <p className="text-sm text-slate-500">{esMismoDia ? 'Rendimiento del día seleccionado' : 'Facturación por día en el período'}</p>
               </div>
-              <div className="text-right">
-                <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Recaudado (Rango)</p>
-                <p className="text-3xl font-black text-teal-600 dark:text-teal-400">${totalPeriodo.toLocaleString('es-AR')}</p>
+              <div className="flex flex-wrap items-center gap-6">
+                <div className="flex gap-3 text-xs">
+                  <div className="bg-sky-50 dark:bg-sky-900/20 border border-sky-100 dark:border-sky-800/50 px-3 py-1.5 rounded-xl">
+                    <span className="text-slate-500 dark:text-slate-400 block font-bold uppercase text-[10px]">Envíos (Rango)</span>
+                    <span className="font-black text-sky-600 dark:text-sky-400 text-sm">${(cargosPeriodo.totalEnvio || 0).toLocaleString('es-AR', { minimumFractionDigits: 2 })}</span>
+                  </div>
+                  <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-100 dark:border-amber-800/50 px-3 py-1.5 rounded-xl">
+                    <span className="text-slate-500 dark:text-slate-400 block font-bold uppercase text-[10px]">Servicio (Rango)</span>
+                    <span className="font-black text-amber-600 dark:text-amber-400 text-sm">${(cargosPeriodo.totalServicio || 0).toLocaleString('es-AR', { minimumFractionDigits: 2 })}</span>
+                  </div>
+                </div>
+                <div className="text-right">
+                  <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Recaudado (Rango)</p>
+                  <p className="text-3xl font-black text-teal-600 dark:text-teal-400">${totalPeriodo.toLocaleString('es-AR')}</p>
+                </div>
               </div>
             </div>
             

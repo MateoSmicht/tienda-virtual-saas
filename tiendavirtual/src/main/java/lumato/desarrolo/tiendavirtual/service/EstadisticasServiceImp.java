@@ -62,6 +62,11 @@ public class EstadisticasServiceImp implements EstadisticasService {
         kpi.setVentasHoy(ventasHoyTotal);
         kpi.setPorcentajeHoy(porcentajeHoy);
 
+        kpi.setEnviosMes(pedidoRepository.sumCostoEnvioEntreFechas(inicioMesActual, finHoy, negocioId));
+        kpi.setServiciosMes(pedidoRepository.sumCostoServicioEntreFechas(inicioMesActual, finHoy, negocioId));
+        kpi.setEnviosHistorico(pedidoRepository.sumCostoEnvioHistorico(negocioId));
+        kpi.setServiciosHistorico(pedidoRepository.sumCostoServicioHistorico(negocioId));
+
         return kpi;
     }
 
@@ -128,5 +133,15 @@ public class EstadisticasServiceImp implements EstadisticasService {
     public Optional<ProductoStatDTO> obtenerEstadisticasHistoricasDeProducto(Long id) {
         Long negocioId = authService.obtenerNegocioDelUsuarioActual().getId();
         return pedidoRepository.obtenerEstadisticasHistoricasPorProducto(id, negocioId);
+    }
+
+    @Override
+    public ResumenCargosDTO obtenerResumenCargos(LocalDateTime inicio, LocalDateTime fin) {
+        Long negocioId = authService.obtenerNegocioDelUsuarioActual().getId();
+        Double totalEnvio = pedidoRepository.sumCostoEnvioEntreFechas(inicio, fin, negocioId);
+        Double totalServicio = pedidoRepository.sumCostoServicioEntreFechas(inicio, fin, negocioId);
+        double envio = totalEnvio != null ? totalEnvio : 0.0;
+        double servicio = totalServicio != null ? totalServicio : 0.0;
+        return new ResumenCargosDTO(envio, servicio, envio + servicio);
     }
 }

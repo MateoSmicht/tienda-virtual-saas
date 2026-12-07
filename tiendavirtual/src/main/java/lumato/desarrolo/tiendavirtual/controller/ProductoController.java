@@ -4,15 +4,21 @@ import lumato.desarrolo.tiendavirtual.dto.*;
 import lumato.desarrolo.tiendavirtual.model.Producto;
 import lumato.desarrolo.tiendavirtual.service.ProductoService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.util.HtmlUtils;
 
+import java.net.URI;
+import java.text.NumberFormat;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 
@@ -23,6 +29,9 @@ public class ProductoController {
 
     @Autowired
     private ProductoService productoService;
+
+    @Value("${mercado.pago.frontend.url:https://smisanperfumeria.onrender.com}")
+    private String defaultFrontendUrl;
 
     @GetMapping
     public ResponseEntity<Page<Producto>> obtenerProductos(
@@ -308,5 +317,146 @@ public class ProductoController {
         }
     }
 
+    /**
+     * Endpoint público que devuelve metadatos Open Graph (og:image, og:title, og:description)
+     * para previsualizaciones enriquecidas en WhatsApp, Estados y redes sociales,
+     * y redirige inmediatamente por JS al producto en el storefront React.
+     */
+    @GetMapping(value = "/publico/compartir/{id}", produces = "text/html; charset=UTF-8")
+    public ResponseEntity<String> compartirProductoConVistaPrevia(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "smisanperfumeria") String tiendaSlug,
+            @RequestParam(required = false) String redirect) {
+        try {
+            Producto p = productoService.obtenerProductoPublico(id, tiendaSlug);
+            String slugSeguro = tiendaSlug.replaceAll("[^a-zA-Z0-9_-]", "");
+            String urlDestinoPorDefecto = defaultFrontendUrl.contains("onrender.com")
+                    ? "https://" + slugSeguro + ".onrender.com/producto/" + id
+                    : defaultFrontendUrl.replaceAll("/+$", "") + "/producto/" + id;
+            String urlProductoFrontend = validarUrlDestino(redirect, urlDestinoPorDefecto);
+
+            boolean ofertaVigente = Boolean.TRUE.equals(p.getEsOferta())
+                    && p.getPrecioOferta() != null
+                    && (p.getFechaFinOferta() == null || p.getFechaFinOferta().isAfter(LocalDateTime.now(ZoneOffset.UTC)));
+
+            double precioFinal = ofertaVigente ? p.getPrecioOferta() : (p.getPrecio() != null ? p.getPrecio() : 0.0);
+            double precioBase = p.getPrecio() != null ? p.getPrecio() : 0.0;
+
+            NumberFormat nf = NumberFormat.getNumberInstance(new Locale("es", "AR"));
+            nf.setMaximumFractionDigits(2);
+            String precioFormateado = "$" + nf.format(precioFinal);
+
+            String nombreTienda = (p.getNegocio() != null && p.getNegocio().getNombre() != null)
+                    ? p.getNegocio().getNombre()
+                    : "Tienda Online";
+
+            StringBuilder tituloOg = new StringBuilder();
+            tituloOg.append(p.getNombre()).append(" - ").append(precioFormateado);
+            if (ofertaVigente && precioBase > precioFinal && precioBase > 0) {
+                long descuento = Math.round(((precioBase - precioFinal) / precioBase) * 100.0);
+                if (descuento > 0) {
+                    tituloOg.append(" (").append(descuento).append("% OFF)");
+                }
+            }
+
+            String descBase = (p.getDescripcion() != null && !p.getDescripcion().isBlank())
+                    ? p.getDescripcion().trim().replaceAll("\\s+", " ")
+                    : "Disponible en " + nombreTienda;
+            if (descBase.length() > 140) {
+                descBase = descBase.substring(0, 137) + "...";
+            }
+
+            StringBuilder descripcionOg = new StringBuilder();
+            descripcionOg.append(p.getNombre()).append(" · Precio: ").append(precioFormateado);
+            if (ofertaVigente && precioBase > precioFinal) {
+                descripcionOg.append(" (Antes $").append(nf.format(precioBase)).append(")");
+            }
+            descripcionOg.append(" — ").append(descBase);
+
+            String imagenOg = "";
+            if (esUrlHttpValida(p.getImagenUrl())) {
+                imagenOg = p.getImagenUrl();
+            } else if (p.getNegocio() != null && esUrlHttpValida(p.getNegocio().getLogoUrl())) {
+                imagenOg = p.getNegocio().getLogoUrl();
+            }
+
+            String safeTitle = HtmlUtils.htmlEscape(tituloOg.toString());
+            String safeDesc = HtmlUtils.htmlEscape(descripcionOg.toString());
+            String safeSite = HtmlUtils.htmlEscape(nombreTienda);
+            String safeUrl = HtmlUtils.htmlEscape(urlProductoFrontend);
+            String safeImg = HtmlUtils.htmlEscape(imagenOg);
+            String safeProdName = HtmlUtils.htmlEscape(p.getNombre());
+            String safePrecio = HtmlUtils.htmlEscape(precioFormateado);
+            String safeJsUrl = urlProductoFrontend.replace("\\", "\\\\").replace("\"", "\\\"");
+
+            String metaImageBlock = !safeImg.isEmpty()
+                    ? "  <meta property=\"og:image\" content=\"" + safeImg + "\" />\n"
+                    + "  <meta property=\"og:image:alt\" content=\"" + safeProdName + "\" />\n"
+                    + "  <meta name=\"twitter:image\" content=\"" + safeImg + "\" />\n"
+                    : "";
+
+            String html = "<!doctype html>\n"
+                    + "<html lang=\"es\">\n"
+                    + "<head>\n"
+                    + "  <meta charset=\"UTF-8\" />\n"
+                    + "  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n"
+                    + "  <title>" + safeTitle + " | " + safeSite + "</title>\n"
+                    + "  <meta name=\"description\" content=\"" + safeDesc + "\" />\n"
+                    + "  <meta property=\"og:type\" content=\"product\" />\n"
+                    + "  <meta property=\"og:site_name\" content=\"" + safeSite + "\" />\n"
+                    + "  <meta property=\"og:title\" content=\"" + safeTitle + "\" />\n"
+                    + "  <meta property=\"og:description\" content=\"" + safeDesc + "\" />\n"
+                    + "  <meta property=\"og:url\" content=\"" + safeUrl + "\" />\n"
+                    + "  <meta property=\"product:price:amount\" content=\"" + precioFinal + "\" />\n"
+                    + "  <meta property=\"product:price:currency\" content=\"ARS\" />\n"
+                    + metaImageBlock
+                    + "  <meta name=\"twitter:card\" content=\"summary_large_image\" />\n"
+                    + "  <meta name=\"twitter:title\" content=\"" + safeTitle + "\" />\n"
+                    + "  <meta name=\"twitter:description\" content=\"" + safeDesc + "\" />\n"
+                    + "  <script>window.location.replace(\"" + safeJsUrl + "\");</script>\n"
+                    + "</head>\n"
+                    + "<body style=\"font-family:system-ui,-apple-system,sans-serif;background:#f8fafc;color:#0f172a;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:24px;\">\n"
+                    + "  <div style=\"max-width:420px;width:100%;background:#fff;border-radius:20px;padding:24px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.08);\">\n"
+                    + (!safeImg.isEmpty() ? "    <img src=\"" + safeImg + "\" alt=\"" + safeProdName + "\" style=\"width:100%;max-height:260px;object-fit:cover;border-radius:14px;margin-bottom:16px;\" />\n" : "")
+                    + "    <h1 style=\"font-size:20px;margin:0 0 8px;\">" + safeProdName + "</h1>\n"
+                    + "    <p style=\"font-size:24px;font-weight:800;color:#0d9488;margin:0 0 12px;\">" + safePrecio + "</p>\n"
+                    + "    <p style=\"font-size:14px;color:#475569;margin:0 0 20px;\">" + safeDesc + "</p>\n"
+                    + "    <a href=\"" + safeUrl + "\" style=\"display:inline-block;background:#0d9488;color:#fff;text-decoration:none;font-weight:700;padding:12px 24px;border-radius:12px;\">Ver producto en " + safeSite + "</a>\n"
+                    + "  </div>\n"
+                    + "</body>\n"
+                    + "</html>";
+
+            return ResponseEntity.ok()
+                    .contentType(MediaType.parseMediaType("text/html; charset=UTF-8"))
+                    .body(html);
+        } catch (RuntimeException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .contentType(MediaType.parseMediaType("text/html; charset=UTF-8"))
+                    .body("<!doctype html><html lang=\"es\"><head><meta charset=\"UTF-8\"><title>Producto no disponible</title></head><body><p>El producto solicitado no está disponible.</p></body></html>");
+        }
+    }
+
+    private boolean esUrlHttpValida(String url) {
+        return url != null && (url.startsWith("https://") || url.startsWith("http://"));
+    }
+
+    private String validarUrlDestino(String redirect, String fallback) {
+        if (redirect == null || redirect.isBlank()) {
+            return fallback;
+        }
+        try {
+            URI uri = URI.create(redirect.trim());
+            String scheme = uri.getScheme();
+            String host = uri.getHost();
+            if (scheme == null || host == null) return fallback;
+            boolean esquemaValido = "https".equalsIgnoreCase(scheme) || "http".equalsIgnoreCase(scheme);
+            boolean hostValido = host.equalsIgnoreCase("localhost")
+                    || host.toLowerCase().endsWith(".localhost")
+                    || host.toLowerCase().endsWith(".onrender.com");
+            return (esquemaValido && hostValido) ? uri.toString() : fallback;
+        } catch (Exception e) {
+            return fallback;
+        }
+    }
 
     }

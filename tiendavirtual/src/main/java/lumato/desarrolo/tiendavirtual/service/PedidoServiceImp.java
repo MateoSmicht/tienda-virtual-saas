@@ -148,6 +148,22 @@ public class PedidoServiceImp implements PedidoService {
             totalPedido += (precioACobrar * item.getCantidad());
         }
 
+        // Cargos web (envío y servicio): solo se aplican a pedidos online (cajaId == null)
+        double costoEnvioAplicado = 0.0;
+        double costoServicioAplicado = 0.0;
+        if (cajeroId == null) {
+            if (negocioActual.getCostoEnvio() != null && negocioActual.getCostoEnvio() > 0) {
+                costoEnvioAplicado = negocioActual.getCostoEnvio();
+            }
+            if (negocioActual.getCostoServicio() != null && negocioActual.getCostoServicio() > 0) {
+                costoServicioAplicado = negocioActual.getCostoServicio();
+            }
+        }
+        pedido.setCostoEnvio(costoEnvioAplicado);
+        pedido.setCostoServicio(costoServicioAplicado);
+        totalPedido += costoEnvioAplicado + costoServicioAplicado;
+        totalPedido = Math.round(totalPedido * 100.0) / 100.0;
+
         pedido.setEstado(pedidoPorCajeroPAGADO(ejecutorCompra));
         pedido.setTotal(totalPedido);
         Pedido pedidoGuardado = pedidoRepository.save(pedido);
@@ -176,6 +192,8 @@ public class PedidoServiceImp implements PedidoService {
         response.setIdPedido(pedidoGuardado.getId());
         response.setEstado(pedidoGuardado.getEstado().name());
         response.setTotal(pedidoGuardado.getTotal());
+        response.setCostoEnvio(pedidoGuardado.getCostoEnvio());
+        response.setCostoServicio(pedidoGuardado.getCostoServicio());
         response.setMetodoPago(pedidoGuardado.getMetodoPago().name());
         response.setFecha(pedidoGuardado.getFechaPedido());
 
@@ -357,10 +375,12 @@ public class PedidoServiceImp implements PedidoService {
     }
 
     private void recalcularTotal(Pedido pedido) {
-        double nuevoTotal = pedido.getDetalles().stream()
+        double subtotalProductos = pedido.getDetalles().stream()
                 .mapToDouble(d -> d.getCantidad() * d.getPrecioUnitario())
                 .sum();
-        pedido.setTotal(Math.round(nuevoTotal * 100.0) / 100.0); // Redondeo a 2 decimales
+        double extras = (pedido.getCostoEnvio() != null ? pedido.getCostoEnvio() : 0.0)
+                + (pedido.getCostoServicio() != null ? pedido.getCostoServicio() : 0.0);
+        pedido.setTotal(Math.round((subtotalProductos + extras) * 100.0) / 100.0); // Redondeo a 2 decimales
     }
 
 
@@ -464,6 +484,8 @@ public class PedidoServiceImp implements PedidoService {
         dto.setIdPedido(pedido.getId());
         dto.setEstado(pedido.getEstado() != null ? pedido.getEstado().name() : "PENDIENTE");
         dto.setTotal(pedido.getTotal());
+        dto.setCostoEnvio(pedido.getCostoEnvio() != null ? pedido.getCostoEnvio() : 0.0);
+        dto.setCostoServicio(pedido.getCostoServicio() != null ? pedido.getCostoServicio() : 0.0);
         dto.setMetodoPago(pedido.getMetodoPago() != null ? pedido.getMetodoPago().name() : "EFECTIVO");
         dto.setFecha(pedido.getFechaPedido());
 

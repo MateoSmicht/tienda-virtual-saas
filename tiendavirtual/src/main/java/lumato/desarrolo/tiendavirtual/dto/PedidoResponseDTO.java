@@ -13,6 +13,8 @@ public class PedidoResponseDTO {
 
     private String estado;
     private Double total;
+    private Double costoEnvio;
+    private Double costoServicio;
     private String metodoPago;
     private LocalDateTime fecha;
     private String mensaje;
@@ -20,5 +22,6 @@ public class PedidoResponseDTO {
     private List<DetallePedidoDTO> items;
     private Long cajaId;
 
-    public PedidoResponseDTO() {}
+    public PedidoResponseDTO() {
+    }
 }

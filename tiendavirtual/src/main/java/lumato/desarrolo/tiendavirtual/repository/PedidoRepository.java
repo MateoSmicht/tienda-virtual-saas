@@ -66,6 +66,26 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
             @Param("negocioId") Long negocioId
     );
 
+    @Query("SELECT COALESCE(SUM(COALESCE(p.costoEnvio, 0)), 0) FROM Pedido p WHERE p.negocio.id = :negocioId AND p.fechaPedido >= :inicio AND p.fechaPedido <= :fin AND p.estado != 'CANCELADO'")
+    Double sumCostoEnvioEntreFechas(
+            @Param("inicio") LocalDateTime inicio,
+            @Param("fin") LocalDateTime fin,
+            @Param("negocioId") Long negocioId
+    );
+
+    @Query("SELECT COALESCE(SUM(COALESCE(p.costoServicio, 0)), 0) FROM Pedido p WHERE p.negocio.id = :negocioId AND p.fechaPedido >= :inicio AND p.fechaPedido <= :fin AND p.estado != 'CANCELADO'")
+    Double sumCostoServicioEntreFechas(
+            @Param("inicio") LocalDateTime inicio,
+            @Param("fin") LocalDateTime fin,
+            @Param("negocioId") Long negocioId
+    );
+
+    @Query("SELECT COALESCE(SUM(COALESCE(p.costoEnvio, 0)), 0) FROM Pedido p WHERE p.negocio.id = :negocioId AND p.estado != 'CANCELADO'")
+    Double sumCostoEnvioHistorico(@Param("negocioId") Long negocioId);
+
+    @Query("SELECT COALESCE(SUM(COALESCE(p.costoServicio, 0)), 0) FROM Pedido p WHERE p.negocio.id = :negocioId AND p.estado != 'CANCELADO'")
+    Double sumCostoServicioHistorico(@Param("negocioId") Long negocioId);
+
     // Cantidad de ventas acotada al negocio
     @Query("SELECT COUNT(p) FROM Pedido p WHERE p.negocio.id = :negocioId AND p.fechaPedido >= :inicio AND p.fechaPedido <= :fin AND p.estado != 'CANCELADO'")
     Long countPedidosEntreFechas(

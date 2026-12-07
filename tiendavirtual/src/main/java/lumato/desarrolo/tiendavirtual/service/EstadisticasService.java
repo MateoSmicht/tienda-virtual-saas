@@ -12,4 +12,5 @@ public interface EstadisticasService {
     ProductoStatDTO obtenerStatsProducto(Long productoId);
     List<PuntoGraficoDTO> obtenerDatosGrafico(LocalDateTime inicio, LocalDateTime fin);
     Optional<ProductoStatDTO> obtenerEstadisticasHistoricasDeProducto(Long id);
+    ResumenCargosDTO obtenerResumenCargos(LocalDateTime inicio, LocalDateTime fin);
 }

@@ -1,10 +1,18 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useCart } from '../../context/CartContext';
-// 1. CORRECCIÓN: Importamos la función correcta
-import { traerProductoPublico } from '../../services/api';
+import { API_URL, traerProductoPublico } from '../../services/api';
 
-// 2. CORRECCIÓN: Agregamos { tiendaSlug } adentro de los paréntesis
+const actualizarMetaTag = (attrName, attrValue, content) => {
+    let tag = document.querySelector(`meta[${attrName}="${attrValue}"]`);
+    if (!tag) {
+        tag = document.createElement('meta');
+        tag.setAttribute(attrName, attrValue);
+        document.head.appendChild(tag);
+    }
+    tag.setAttribute('content', content);
+};
+
 export const PantallaPerfilProduct = ({ tiendaSlug }) => {
     const { id } = useParams(); 
     const navigate = useNavigate();
@@ -14,6 +22,7 @@ export const PantallaPerfilProduct = ({ tiendaSlug }) => {
     const [cargando, setCargando] = useState(true);
     const [cantidad, setCantidad] = useState(1);
     const [agregado, setAgregado] = useState(false);
+    const [linkCopiado, setLinkCopiado] = useState(false);
 
 
     useEffect(() => {
@@ -34,6 +43,31 @@ export const PantallaPerfilProduct = ({ tiendaSlug }) => {
             cargarProducto();
         }
     }, [id, tiendaSlug]);
+
+    // Actualiza título y metadatos Open Graph en el navegador al cargar el producto
+    useEffect(() => {
+        if (!producto) return;
+        const precioAct = producto.esOferta ? producto.precioOferta : producto.precio;
+        const precioTexto = `$${Number(precioAct || 0).toLocaleString('es-AR')}`;
+        const tituloOg = `${producto.nombre} - ${precioTexto}`;
+        const descripcionOg = `${producto.nombre} · Precio: ${precioTexto}${producto.descripcion ? ` — ${producto.descripcion}` : ''}`;
+
+        document.title = tituloOg;
+        actualizarMetaTag('property', 'og:type', 'product');
+        actualizarMetaTag('property', 'og:title', tituloOg);
+        actualizarMetaTag('property', 'og:description', descripcionOg);
+        actualizarMetaTag('property', 'og:url', window.location.href);
+        if (producto.imagenUrl) {
+            actualizarMetaTag('property', 'og:image', producto.imagenUrl);
+            actualizarMetaTag('name', 'twitter:image', producto.imagenUrl);
+        }
+        actualizarMetaTag('name', 'twitter:title', tituloOg);
+        actualizarMetaTag('name', 'twitter:description', descripcionOg);
+
+        return () => {
+            document.title = 'Tienda Oficial Online';
+        };
+    }, [producto]);
     
 
     if (cargando) {
@@ -49,6 +83,23 @@ export const PantallaPerfilProduct = ({ tiendaSlug }) => {
     const precioFinal = producto.esOferta ? producto.precioOferta : producto.precio;
     const precioOriginal = producto.esOferta ? producto.precio : null;
     const descuento = producto.esOferta ? Math.round(((producto.precio - producto.precioOferta) / producto.precio) * 100) : 0;
+
+    // URL con metadatos Open Graph generados en servidor para que WhatsApp y Estados muestren foto, nombre y precio
+    const slugEfectivo = tiendaSlug || 'smisanperfumeria';
+    const urlParaCompartir = `${API_URL}/api/productos/publico/compartir/${producto.id}?tiendaSlug=${encodeURIComponent(slugEfectivo)}&redirect=${encodeURIComponent(window.location.href)}`;
+
+    const copiarLinkCompartir = () => {
+        navigator.clipboard.writeText(urlParaCompartir);
+        setLinkCopiado(true);
+        setTimeout(() => setLinkCopiado(false), 2500);
+    };
+
+    const compartirPorWhatsapp = () => {
+        const texto = encodeURIComponent(
+            `¡Mirá este producto! *${producto.nombre}* a *$${Number(precioFinal || 0).toLocaleString('es-AR')}*\n${urlParaCompartir}`
+        );
+        window.open(`https://wa.me/?text=${texto}`, '_blank', 'noopener,noreferrer');
+    };
 
     const manejarAgregar = () => {
         // Agregamos el producto las veces que el cliente indicó
@@ -159,6 +210,29 @@ export const PantallaPerfilProduct = ({ tiendaSlug }) => {
                                         {agregado ? 'check_circle' : 'shopping_cart'}
                                     </span>
                                     {agregado ? '¡Agregado!' : 'Agregar al carrito'}
+                                </button>
+                            </div>
+
+                            {/* COMPARTIR CON VISTA PREVIA EN WHATSAPP / ESTADOS */}
+                            <div className="mt-4 pt-4 border-t border-slate-200 dark:border-slate-700/70 flex flex-col sm:flex-row gap-2.5">
+                                <button
+                                    type="button"
+                                    onClick={compartirPorWhatsapp}
+                                    className="flex-1 h-11 rounded-xl bg-[#25D366] hover:bg-[#20ba59] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-all active:scale-[0.98]"
+                                >
+                                    <span className="material-symbols-outlined text-[19px]">share</span>
+                                    Compartir en WhatsApp
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={copiarLinkCompartir}
+                                    className="flex-1 h-11 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-primary/40 text-slate-700 dark:text-slate-200 font-bold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
+                                    title="Copia un link optimizado para que WhatsApp y Estados muestren foto, nombre y precio"
+                                >
+                                    <span className="material-symbols-outlined text-[18px] text-primary">
+                                        {linkCopiado ? 'done' : 'content_copy'}
+                                    </span>
+                                    {linkCopiado ? '¡Link copiado!' : 'Copiar link con vista previa'}
                                 </button>
                             </div>
                         </div>

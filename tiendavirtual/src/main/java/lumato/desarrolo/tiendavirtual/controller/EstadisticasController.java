@@ -53,4 +53,13 @@ public class EstadisticasController {
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
+    @GetMapping("/cargos-periodo")
+    public ResponseEntity<ResumenCargosDTO> getCargosPeriodo(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaInicio,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaFin) {
+        LocalDateTime inicio = fechaInicio.atStartOfDay();
+        LocalDateTime fin = fechaFin.atTime(LocalTime.MAX);
+        return ResponseEntity.ok(estadisticasService.obtenerResumenCargos(inicio, fin));
+    }
+
 }
