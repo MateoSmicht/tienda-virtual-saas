@@ -4,6 +4,36 @@
 - Panel: `https://lumatosystem.com.ar`
 - Tiendas: `https://<slug>.lumatosystem.com.ar`, por ejemplo `https://smisanperfumeria.lumatosystem.com.ar`
 
+## Deploy de cada cambio (`deploy.ps1`)
+
+Una vez que el servidor está armado (pasos 0 a 5), cada cambio se sube desde la PC con un solo comando:
+
+```powershell
+cd "C:\Lumato dev"
+.\deploy.ps1              # backend + frontend
+.\deploy.ps1 -Frontend    # solo frontend
+.\deploy.ps1 -Backend     # solo backend
+.\deploy.ps1 -Nginx       # solo deploy/nginx/lumato.conf
+.\deploy.ps1 -All         # todo
+```
+
+El script exige que esté todo commiteado, hace `git push`, compila el frontend, sube todo al VPS con un solo
+`scp` y en una sola conexión SSH hace `git pull` + `docker compose up -d --build`, publica el frontend con
+`rsync` y, con `-Nginx`, prueba la config con `nginx -t` (si falla, vuelve a la anterior). Al final prueba que
+el sitio responda.
+
+Primera vez: corré `.\deploy.ps1`, que crea `deploy\deploy.config.psd1` (no se sube a git). Completá ahí tu
+usuario SSH y la carpeta del repo en el VPS.
+
+Si Windows bloquea el script: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+
+Para no escribir la clave SSH en cada deploy, usá una clave:
+
+```powershell
+ssh-keygen -t ed25519
+type $env:USERPROFILE\.ssh\id_ed25519.pub | ssh -p 5421 usuario@149.50.157.188 "mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys"
+```
+
 ## 0. DNS (panel de DonWeb)
 
 | Tipo | Nombre | Valor |
