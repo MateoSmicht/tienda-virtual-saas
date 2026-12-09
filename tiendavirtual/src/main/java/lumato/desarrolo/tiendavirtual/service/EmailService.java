@@ -8,5 +8,5 @@ public interface EmailService {
     void enviarAvisoDeNuevoPedido(Pedido pedido);
 
     @Async
-    void enviarEmailRecuperacion(String emailDestino, String token);
+    void enviarEmailRecuperacion(String emailDestino, String token, String slugTienda, String nombreTienda);
 }

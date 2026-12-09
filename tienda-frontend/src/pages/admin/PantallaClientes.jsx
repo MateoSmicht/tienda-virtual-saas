@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom'; // 1. Importamos useParams
-import { fetchConToken } from '../../services/api'; 
+import { fetchConToken } from '../../services/api';
+import { obtenerSlugDelHost } from '../../utils/dominio';
 
 // 2. Recibimos tiendaSlug como prop (por si acaso)
 const PantallaClientes = ({ tiendaSlug: tiendaSlugProp }) => {
@@ -11,13 +12,7 @@ const PantallaClientes = ({ tiendaSlug: tiendaSlugProp }) => {
   // 3. Lógica para extraer el slug de la URL o del subdominio
   const params = useParams();
   
-  const obtenerSlugDeSubdominio = () => {
-      const host = window.location.hostname;
-      if (host === 'localhost' || host === '127.0.0.1') return null;
-      return host.split('.')[0];
-  };
-
-  const tiendaSlug = tiendaSlugProp || params.tiendaSlug || obtenerSlugDeSubdominio();
+  const tiendaSlug = tiendaSlugProp || params.tiendaSlug || obtenerSlugDelHost();
 
   // 4. Agregamos 'rol' al estado inicial
   const estadoInicial = {

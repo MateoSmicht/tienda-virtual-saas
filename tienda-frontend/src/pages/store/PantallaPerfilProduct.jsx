@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useCart } from '../../context/CartContext';
-import { API_URL, traerProductoPublico } from '../../services/api';
+import { traerProductoPublico } from '../../services/api';
 
 const actualizarMetaTag = (attrName, attrValue, content) => {
     let tag = document.querySelector(`meta[${attrName}="${attrValue}"]`);
@@ -85,8 +85,9 @@ export const PantallaPerfilProduct = ({ tiendaSlug }) => {
     const descuento = producto.esOferta ? Math.round(((producto.precio - producto.precioOferta) / producto.precio) * 100) : 0;
 
     // URL con metadatos Open Graph generados en servidor para que WhatsApp y Estados muestren foto, nombre y precio
-    const slugEfectivo = tiendaSlug || 'smisanperfumeria';
-    const urlParaCompartir = `${API_URL}/api/productos/publico/compartir/${producto.id}?tiendaSlug=${encodeURIComponent(slugEfectivo)}&redirect=${encodeURIComponent(window.location.href)}`;
+    // Link limpio de la tienda: Nginx detecta los bots (WhatsApp, Facebook, etc.) y les sirve
+    // la vista previa con foto/precio desde /api/productos/publico/compartir (ver deploy/nginx/lumato.conf)
+    const urlParaCompartir = `${window.location.origin}/producto/${producto.id}`;
 
     const copiarLinkCompartir = () => {
         navigator.clipboard.writeText(urlParaCompartir);

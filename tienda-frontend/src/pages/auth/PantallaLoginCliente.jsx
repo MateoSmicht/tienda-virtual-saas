@@ -2,21 +2,14 @@ import { useState } from 'react';
 import { useNavigate, Link, useParams } from 'react-router-dom';
 import { jwtDecode } from "jwt-decode";
 import { API_URL } from '../../services/api';
+import { obtenerSlugDelHost } from '../../utils/dominio';
 
 export const PantallaLoginCliente = ({ tiendaSlug: tiendaSlugProp }) => {
     const params = useParams();
     const navigate = useNavigate();
 
-    // Función para extraer el slug de la tienda
-    const obtenerSlugDeSubdominio = () => {
-        const host = window.location.hostname;
-        if (host === 'localhost' || host === '127.0.0.1') return null;
-        if (host.includes('onrender.com')) return 'smisanperfumeria';
-        return host.split('.')[0];
-    };
-
-    // Respaldo cuádruple: 1° por Props -> 2° por URL (/tienda/:slug) -> 3° por Subdominio -> 4° Tienda activa
-    const tiendaSlug = tiendaSlugProp || params.tiendaSlug || obtenerSlugDeSubdominio() || 'smisanperfumeria';
+    // Slug de la tienda: 1° por Props -> 2° por URL (/tienda/:slug) -> 3° por Subdominio
+    const tiendaSlug = tiendaSlugProp || params.tiendaSlug || obtenerSlugDelHost();
 
 
     const [isLogin, setIsLogin] = useState(true);

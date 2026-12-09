@@ -93,7 +93,10 @@ public class AuthServiceImp implements AuthService {
         passwordResetTokenRepository.save(resetToken);
 
         // 5. Mandamos el mail
-        emailService.enviarEmailRecuperacion(usuario.getEmail(), token);
+        // (slug y nombre se leen acá, dentro de la transacción, porque el envío es @Async)
+        String slugTienda = usuario.getNegocio() != null ? usuario.getNegocio().getSlug() : null;
+        String nombreTienda = usuario.getNegocio() != null ? usuario.getNegocio().getNombre() : null;
+        emailService.enviarEmailRecuperacion(usuario.getEmail(), token, slugTienda, nombreTienda);
     }
 
     @Transactional

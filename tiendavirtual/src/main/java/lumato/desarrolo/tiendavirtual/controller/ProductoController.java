@@ -30,8 +30,9 @@ public class ProductoController {
     @Autowired
     private ProductoService productoService;
 
-    @Value("${mercado.pago.frontend.url:https://smisanperfumeria.onrender.com}")
-    private String defaultFrontendUrl;
+    // Dominio base del SaaS: cada tienda vive en <slug>.<baseDomain>
+    @Value("${app.base.domain:lumatosystem.com.ar}")
+    private String baseDomain;
 
     @GetMapping
     public ResponseEntity<Page<Producto>> obtenerProductos(
@@ -330,9 +331,7 @@ public class ProductoController {
         try {
             Producto p = productoService.obtenerProductoPublico(id, tiendaSlug);
             String slugSeguro = tiendaSlug.replaceAll("[^a-zA-Z0-9_-]", "");
-            String urlDestinoPorDefecto = defaultFrontendUrl.contains("onrender.com")
-                    ? "https://" + slugSeguro + ".onrender.com/producto/" + id
-                    : defaultFrontendUrl.replaceAll("/+$", "") + "/producto/" + id;
+            String urlDestinoPorDefecto = "https://" + slugSeguro + "." + baseDomain + "/producto/" + id;
             String urlProductoFrontend = validarUrlDestino(redirect, urlDestinoPorDefecto);
 
             boolean ofertaVigente = Boolean.TRUE.equals(p.getEsOferta())
@@ -450,9 +449,12 @@ public class ProductoController {
             String host = uri.getHost();
             if (scheme == null || host == null) return fallback;
             boolean esquemaValido = "https".equalsIgnoreCase(scheme) || "http".equalsIgnoreCase(scheme);
-            boolean hostValido = host.equalsIgnoreCase("localhost")
-                    || host.toLowerCase().endsWith(".localhost")
-                    || host.toLowerCase().endsWith(".onrender.com");
+            String hostLower = host.toLowerCase();
+            String dominio = baseDomain.toLowerCase();
+            boolean hostValido = hostLower.equals("localhost")
+                    || hostLower.endsWith(".localhost")
+                    || hostLower.equals(dominio)
+                    || hostLower.endsWith("." + dominio);
             return (esquemaValido && hostValido) ? uri.toString() : fallback;
         } catch (Exception e) {
             return fallback;

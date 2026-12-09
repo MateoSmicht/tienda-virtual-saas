@@ -1,5 +1,10 @@
 
-export const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8080').replace(/\/+$/, '');
+// URL base del backend (sin trailing slash).
+// - Producción: VITE_API_URL vacío (.env.production) => rutas relativas "/api/..." al mismo
+//   dominio/subdominio; Nginx las reenvía al backend en 127.0.0.1:8080. Sin CORS.
+// - Desarrollo: si no se define, usa http://localhost:8080.
+const API_URL_CONFIGURADA = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? 'http://localhost:8080' : '');
+export const API_URL = API_URL_CONFIGURADA.trim().replace(/\/+$/, '');
 
 export const fetchConToken = async (endpoint, opciones = {}) => {
   const token = localStorage.getItem('token');

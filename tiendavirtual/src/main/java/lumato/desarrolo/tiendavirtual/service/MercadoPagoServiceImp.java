@@ -29,10 +29,10 @@ import java.util.List;
 @Service
 public class MercadoPagoServiceImp implements MercadoPagoService {
 
-    @Value("${mercado.pago.webhook.url:https://tienda-backend-654q.onrender.com}")
+    @Value("${mercado.pago.webhook.url:https://lumatosystem.com.ar}")
     private String webhookUrl;
 
-    @Value("${mercado.pago.frontend.url:https://tienda-frontend-hocm.onrender.com}")
+    @Value("${mercado.pago.frontend.url:https://lumatosystem.com.ar}")
     private String defaultFrontendUrl;
 
     @Value("${mercadopago.access.token:}")

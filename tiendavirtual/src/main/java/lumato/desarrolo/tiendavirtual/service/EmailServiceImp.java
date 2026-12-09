@@ -19,6 +19,13 @@ public class EmailServiceImp implements EmailService {
     @Value("${spring.mail.username}")
     private String miCorreo;
 
+    // Dominio base del SaaS (cada tienda es <slug>.<baseDomain>) y esquema de los links
+    @Value("${app.base.domain:lumatosystem.com.ar}")
+    private String baseDomain;
+
+    @Value("${app.base.scheme:https}")
+    private String baseScheme;
+
     @Override
     @Async
     public void enviarAvisoDeNuevoPedido(Pedido pedido) {
@@ -74,23 +81,27 @@ public class EmailServiceImp implements EmailService {
     }
     @Async
     @Override
-    public void enviarEmailRecuperacion(String emailDestino, String token) {
+    public void enviarEmailRecuperacion(String emailDestino, String token, String slugTienda, String nombreTienda) {
 
-        // La URL de tu frontend en React (ajustalo si tu puerto es distinto)
-        String link = "http://localhost:3000/reset-password?token=" + token;
+        // Link a la tienda del usuario: <scheme>://<slug>.<baseDomain>/reset-password
+        String slugSeguro = slugTienda == null ? "" : slugTienda.replaceAll("[^a-zA-Z0-9_-]", "");
+        String host = slugSeguro.isEmpty() ? baseDomain : slugSeguro + "." + baseDomain;
+        String link = baseScheme + "://" + host + "/reset-password?token=" + token;
+
+        String marca = (nombreTienda == null || nombreTienda.isBlank()) ? "Lumato System" : nombreTienda;
 
         SimpleMailMessage mensaje = new SimpleMailMessage();
         mensaje.setFrom(miCorreo);
         mensaje.setTo(emailDestino);
-        mensaje.setSubject("🔒 Recuperación de contraseña - V-PERFUMERY");
+        mensaje.setSubject("🔒 Recuperación de contraseña - " + marca);
 
         StringBuilder texto = new StringBuilder();
         texto.append("Hola,\n\n");
-        texto.append("Recibimos una solicitud para restablecer tu contraseña en V-PERFUMERY.\n");
+        texto.append("Recibimos una solicitud para restablecer tu contraseña en ").append(marca).append(".\n");
         texto.append("Hacé clic en el siguiente enlace para crear una nueva clave (este enlace expira en 1 hora):\n\n");
         texto.append(link).append("\n\n");
         texto.append("Si no solicitaste este cambio, podés ignorar este correo tranquilamente. Tu cuenta está segura.\n\n");
-        texto.append("Saludos,\nEl equipo de V-PERFUMERY");
+        texto.append("Saludos,\nEl equipo de ").append(marca);
 
         mensaje.setText(texto.toString());
 

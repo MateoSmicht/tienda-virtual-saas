@@ -5,11 +5,17 @@ services:
     build: tiendavirtual
     mem_limit: 512m
     ports:
-      - "8080:8080"
+      # Solo accesible desde el propio VPS: el tráfico público entra por Nginx (443) -> 127.0.0.1:8080
+      - "127.0.0.1:8080:8080"
     environment:
       DB_URL: jdbc:mysql://db:3306/tienda_virtual?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true&createDatabaseIfNotExist=true
       DB_USERNAME: ${DB_USERNAME}
       DB_PASSWORD: ${DB_PASSWORD}
+      # URLs públicas (webhook de Mercado Pago, retorno del comprador y links de emails)
+      MP_WEBHOOK_URL: ${MP_WEBHOOK_URL:-https://lumatosystem.com.ar}
+      FRONTEND_URL: ${FRONTEND_URL:-https://lumatosystem.com.ar}
+      APP_BASE_DOMAIN: ${APP_BASE_DOMAIN:-lumatosystem.com.ar}
+      APP_BASE_SCHEME: ${APP_BASE_SCHEME:-https}
     restart: always
     depends_on:
       db:
@@ -18,8 +24,11 @@ services:
   db:
     image: mysql:8.0
     container_name: mysql_tiendavirtual
+    # Sin puerto público: el backend la alcanza por la red interna de Docker (db:3306).
+    # Para administrarla desde tu PC usá un túnel SSH:
+    #   ssh -p 5421 -L 3307:127.0.0.1:3307 usuario@149.50.157.188
     ports:
-      - "3307:3306"
+      - "127.0.0.1:3307:3306"
     environment:
       MYSQL_ROOT_PASSWORD: ${DB_PASSWORD}
       MYSQL_PASSWORD: ${DB_PASSWORD}

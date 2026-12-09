@@ -3,7 +3,8 @@ import { Link, useSearchParams, useNavigate, useLocation } from 'react-router-do
 import { useCart } from '../../context/CartContext';
 import { useFavorites } from '../../context/FavoritesContext';
 import { fetchConToken, traerDatosPublicosTienda } from '../../services/api'; // <--- Importamos la función igual que en el Checkout
-import ModalEditarPerfil from '../../pages/store/ModalEditarPerfil'; 
+import ModalEditarPerfil from '../../pages/store/ModalEditarPerfil';
+import { obtenerSlugDelHost } from '../../utils/dominio';
 
 export const Navbar = ({ tiendaSlug }) => {
 
@@ -24,23 +25,8 @@ export const Navbar = ({ tiendaSlug }) => {
     // ==========================================
     // ESTADOS Y LÓGICA DE TIENDA (IGUAL QUE CHECKOUT)
     // ==========================================
-    const slugEfectivo = tiendaSlug || obtenerSubdominioActual() || 'smisanperfumeria';
-    const [nombreTienda, setNombreTienda] = useState('Smisan Perfumería');
-
-    const obtenerSubdominioActual = () => {
-        const hostname = window.location.hostname;
-        if (hostname.includes('onrender.com')) {
-            return hostname.split('.')[0];
-        }
-        if (hostname === 'localhost' || hostname === '127.0.0.1') {
-            return 'smisanperfumeria'; // Slug de prueba local
-        }
-        const partes = hostname.split('.');
-        if (partes.length >= 3 && partes[0] !== 'www' && partes[0] !== 'api') {
-            return partes[0];
-        }
-        return 'smisanperfumeria';
-    };
+    const slugEfectivo = tiendaSlug || obtenerSlugDelHost();
+    const [nombreTienda, setNombreTienda] = useState('');
 
     useEffect(() => {
         const cargarConfiguracionTienda = async () => {

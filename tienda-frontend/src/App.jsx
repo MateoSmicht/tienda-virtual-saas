@@ -39,6 +39,7 @@ import { PantallaResetPassword } from './pages/auth/PantallaResetPassword';
 import { PantallaRecuperarPassword } from './pages/auth/PantallaRecuperarPassword';
 import { PoliticaPrivacidad } from './pages/legal/PoliticaPrivacidad';
 import { TerminosCondiciones } from './pages/legal/TerminosCondiciones';
+import { obtenerSlugDelHost } from './utils/dominio';
 
 
 // ========================================================
@@ -62,28 +63,9 @@ const obtenerSubdominioActual = () => {
       return null; 
   }
 
-  // 2. TRUCO TEMPORAL PARA RENDER: Si navegas por la tienda normal
-  if (hostname.includes('onrender.com')) {
-      return 'smisanperfumeria'; 
-  }
-
-  // 3. Si es localhost puro
-  if (hostname === 'localhost' || hostname === '127.0.0.1') {
-      return null; 
-  }
-
-  // 4. Si termina en ".localhost" para desarrollo local con subdominios
-  if (hostname.endsWith('.localhost')) {
-      return hostname.replace('.localhost', '');
-  }
-
-  // 5. Producción con dominio propio
-  const partes = hostname.split('.');
-  if (partes.length >= 3 && partes[0] !== 'www' && partes[0] !== 'api') {
-      return partes[0]; 
-  }
-
-  return null; 
+  // 2. Tienda según el host: <slug>.lumatosystem.com.ar o <slug>.localhost.
+  // El dominio raíz y www devuelven null (panel Lumato).
+  return obtenerSlugDelHost(hostname);
 };
 
 // ========================================================

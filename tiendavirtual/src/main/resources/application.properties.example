@@ -19,3 +19,9 @@ spring.mail.properties.mail.smtp.starttls.enable=true
 # Configuracion de Mercado Pago
 mercadopago.access.token=TU_ACCESS_TOKEN_DE_MERCADO_PAGO
 mercado.pago.webhook.url=TU_URL_DE_NGROK
+mercado.pago.frontend.url=https://lumatosystem.com.ar
+
+# Dominio base del SaaS: cada tienda vive en <slug>.<dominio>
+# En local podés usar app.base.domain=localhost:5173 y app.base.scheme=http
+app.base.domain=lumatosystem.com.ar
+app.base.scheme=https

@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { traerMisPedidos, traerDatosPublicosTienda } from "../../services/api";
+import { obtenerSlugDelHost } from '../../utils/dominio';
 
 export const PantallaMisPedidos = ({ tiendaSlug }) => {
     // Slug efectivo
-    const slugEfectivo = tiendaSlug || (window.location.hostname.includes('onrender.com') ? 'smisanperfumeria' : (window.location.hostname.endsWith('.localhost') ? window.location.hostname.replace('.localhost', '') : 'smisanperfumeria'));
+    const slugEfectivo = tiendaSlug || obtenerSlugDelHost();
     const [datosTienda, setDatosTienda] = useState(null);
     const [copiadoCampo, setCopiadoCampo] = useState(null);
     const [misPedidos, setMisPedidos] = useState([]);
