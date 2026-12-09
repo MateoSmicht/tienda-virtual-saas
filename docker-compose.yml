@@ -38,8 +38,17 @@ services:
       MYSQL_ROOT_PASSWORD: ${DB_PASSWORD}
       MYSQL_PASSWORD: ${DB_PASSWORD}
       MYSQL_DATABASE: ${MYSQL_DATABASE}
+    # Datos en un volumen CON NOMBRE: sobreviven a `docker compose down`, rebuilds y
+    # recreaciones del contenedor. (Sin esto, cada recreación arrancaba con una base vacía.)
+    volumes:
+      - mysql_data:/var/lib/mysql
     restart: always
     healthcheck:
       test: ["CMD", "mysqladmin" ,"ping", "-h", "localhost"]
       timeout: 10s
       retries: 10
+
+volumes:
+  mysql_data:
+    # Nombre fijo, independiente de la carpeta del proyecto. NUNCA usar `docker compose down -v`.
+    name: lumato_mysql_data
