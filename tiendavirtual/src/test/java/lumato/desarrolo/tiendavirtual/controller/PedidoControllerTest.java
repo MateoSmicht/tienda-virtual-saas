@@ -44,6 +44,10 @@ class PedidoControllerTest {
     void setUp() {
         // 1. Preparamos el Request (lo que mandaría React)
         requestFalso = new PedidoRequestDTO();
+        lumato.desarrolo.tiendavirtual.dto.ItemCarritoDTO item = new lumato.desarrolo.tiendavirtual.dto.ItemCarritoDTO();
+        item.setProductoId(100L);
+        item.setCantidad(2);
+        requestFalso.setItems(java.util.List.of(item));
 
         // 2. Preparamos el Response (lo que el servicio devolvería)
         responseFalso = new PedidoResponseDTO();
@@ -70,6 +74,21 @@ class PedidoControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestJson))
                 .andExpect(status().isCreated());
+    }
+
+    // Validación en servidor: un pedido con cantidad negativa se rechaza con 400 antes de llegar al servicio
+    @Test
+    void realizarCompra_ConCantidadNegativa_DebeRetornar400() throws Exception {
+        requestFalso.getItems().get(0).setCantidad(-5);
+        String requestJson = objectMapper.writeValueAsString(requestFalso);
+
+        mockMvc.perform(post("/api/pedidos")
+                        .header("Authorization", "Bearer token_falso_de_prueba")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestJson))
+                .andExpect(status().isBadRequest());
+
+        org.mockito.Mockito.verifyNoInteractions(pedidoService);
     }
 
 

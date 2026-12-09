@@ -17,7 +17,6 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/caja")
-@CrossOrigin(origins = "*")
 public class CajaController {
 
     @Autowired

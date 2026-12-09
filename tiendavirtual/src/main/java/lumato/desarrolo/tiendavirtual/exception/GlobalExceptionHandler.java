@@ -18,6 +18,30 @@ import java.util.stream.Collectors;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    // Errores de @Valid en los DTO (formularios): 400 con un mensaje legible.
+    // Devuelve "mensaje" y también "error", que es la clave que leen algunas pantallas del frontend.
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<Map<String, Object>> manejarFormularioInvalido(MethodArgumentNotValidException ex) {
+        String mensajes = ex.getBindingResult().getFieldErrors().stream()
+                .map(err -> err.getDefaultMessage())
+                .distinct()
+                .collect(Collectors.joining(". "));
+        if (mensajes.isBlank()) {
+            mensajes = "Datos inválidos";
+        }
+        Map<String, Object> cuerpo = new HashMap<>();
+        cuerpo.put("mensaje", mensajes);
+        cuerpo.put("error", mensajes);
+        cuerpo.put("codigo", 400);
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(cuerpo);
+    }
+
+    // JSON mal formado o valores imposibles (ej: un rol inexistente): 400 en vez de 500
+    @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
+    public ResponseEntity<ErrorDetalle> manejarJsonInvalido(org.springframework.http.converter.HttpMessageNotReadableException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ErrorDetalle("Datos inválidos en la solicitud", 400));
+    }
+
     // Si es un código duplicado, mandamos 409 (Conflict)
     @ExceptionHandler(CodigoBarraDuplicadoException.class)
     public ResponseEntity<ErrorDetalle> manejarDuplicados(CodigoBarraDuplicadoException ex) {

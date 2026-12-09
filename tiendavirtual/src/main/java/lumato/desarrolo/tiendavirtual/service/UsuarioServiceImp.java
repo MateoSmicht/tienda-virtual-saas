@@ -51,14 +51,14 @@ public class UsuarioServiceImp implements UsuarioService {
     }
 
     @Override
-    public void addUser(Usuario user, String tiendaSlug) {
+    public void addUser(Usuario user) {
         if (repository.findByEmail(user.getEmail()).isPresent()) {
             throw new EmailDuplicadoException("El email " + user.getEmail() + " ya está registrado en otra cuenta.");
         }
 
-        // Buscamos el negocio correspondiente a la tienda actual del SaaS
-        Negocio negocioActual = negocioRepository.findBySlug(tiendaSlug)
-                .orElseThrow(() -> new RuntimeException("No se encontró la tienda especificada"));
+        // SEGURIDAD MULTI-TENANT: el usuario se crea SIEMPRE en la tienda del admin logueado.
+        // Nunca se usa un slug enviado por el cliente (permitía crear ADMINs en otras tiendas).
+        Negocio negocioActual = authService.obtenerNegocioDelUsuarioActual();
 
         user.setNegocio(negocioActual);
 

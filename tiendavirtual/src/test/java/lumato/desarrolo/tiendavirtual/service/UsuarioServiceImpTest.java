@@ -63,19 +63,17 @@ class UsuarioServiceImpTest {
     // ==========================================
     @Test
     void addUser_ConEmailNuevo_DebeEncriptarPassword_Y_Guardar() {
-        // 1. Configuramos el mock para que el repositorio encuentre la tienda mediante el slug
-        Negocio negocioVperfumery = new Negocio();
-        negocioVperfumery.setSlug("vperfumery");
+        // 1. El usuario se crea en la tienda del admin logueado (negocioFalso, mockeado en setUp)
+        usuarioFalso.setNegocio(null);
 
         when(repository.findByEmail("mateo@lumato.com")).thenReturn(Optional.empty());
-        when(negocioRepository.findBySlug("vperfumery")).thenReturn(Optional.of(negocioVperfumery)); // 👈 Corregido el mock
         when(passwordEncoder.encode("clave123")).thenReturn("clave_encriptada_$$$");
 
-        // 2. Pasamos ambos argumentos al método actualizado
-        usuarioService.addUser(usuarioFalso, "vperfumery");
+        usuarioService.addUser(usuarioFalso);
 
         assertEquals("clave_encriptada_$$$", usuarioFalso.getPassword());
-        assertEquals(negocioVperfumery, usuarioFalso.getNegocio()); // Verificamos que se haya asignado el negocio correcto
+        assertEquals(negocioFalso, usuarioFalso.getNegocio()); // Siempre la tienda del admin, nunca una elegida por el cliente
+        verify(negocioRepository, never()).findBySlug(any());
         verify(repository, times(1)).save(usuarioFalso);
     }
 
@@ -88,7 +86,7 @@ class UsuarioServiceImpTest {
         // Como la validación del email duplicado ocurre antes de buscar la tienda,
         // pasamos el slug y el método debe fallar inmediatamente por el email duplicado.
         assertThrows(EmailDuplicadoException.class, () -> {
-            usuarioService.addUser(usuarioFalso, "vperfumery");
+            usuarioService.addUser(usuarioFalso);
         });
 
         verify(repository, never()).save(any(Usuario.class));

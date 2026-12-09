@@ -127,4 +127,30 @@ class PedidoServiceImpTest {
         verify(pedidoRepository, never()).save(any(Pedido.class));
         verify(mercadoPagoService, never()).crearLinkDePago(any(Pedido.class));
     }
+
+    @Test
+    void procesarNuevaCompra_ConCantidadNegativa_SeRechaza() {
+        requestFalso.getItems().get(0).setCantidad(-3);
+        when(autenticacionService.obtenerUsuarioDelToken(anyString())).thenReturn(usuarioFalso);
+
+        assertThrows(IllegalStateException.class,
+                () -> pedidoService.procesarNuevaCompra(requestFalso, "Bearer token_falso"));
+
+        verify(pedidoRepository, never()).save(any(Pedido.class));
+    }
+
+    @Test
+    void procesarNuevaCompra_ConProductoDeOtraTienda_SeRechaza() {
+        Negocio otraTienda = new Negocio();
+        otraTienda.setId(2L);
+        productoFalso.setNegocio(otraTienda);
+
+        when(autenticacionService.obtenerUsuarioDelToken(anyString())).thenReturn(usuarioFalso);
+        when(productoService.obtenerPorId(100L)).thenReturn(productoFalso);
+
+        assertThrows(IllegalStateException.class,
+                () -> pedidoService.procesarNuevaCompra(requestFalso, "Bearer token_falso"));
+
+        verify(pedidoRepository, never()).save(any(Pedido.class));
+    }
 }

@@ -1,6 +1,7 @@
 package lumato.desarrolo.tiendavirtual.controller;
 
 
+import jakarta.validation.Valid;
 import lumato.desarrolo.tiendavirtual.dto.*;
 import lumato.desarrolo.tiendavirtual.model.Pedido;
 import lumato.desarrolo.tiendavirtual.model.enums.EstadoPedido;
@@ -21,7 +22,6 @@ import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/pedidos")
-@CrossOrigin(origins = "*")
 public class PedidoController {
 
     @Autowired
@@ -30,7 +30,7 @@ public class PedidoController {
     // Endpoint Web: POST /api/pedidos
     @PostMapping
     public ResponseEntity<?> realizarCompra(
-            @RequestBody PedidoRequestDTO request,
+            @Valid @RequestBody PedidoRequestDTO request,
             @RequestHeader(value = "Authorization", required = false) String authHeader,
             @RequestHeader(value = "Origin", required = false) String origin) {
         try {

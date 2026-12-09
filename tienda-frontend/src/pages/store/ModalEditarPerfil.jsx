@@ -81,8 +81,8 @@ const ModalEditarPerfil = ({ onClose }) => {
     if (passwordNueva !== confirmarPassword) {
       return setError('Las contraseñas nuevas no coinciden.');
     }
-    if (passwordNueva.length < 6) {
-      return setError('La nueva contraseña debe tener al menos 6 caracteres.');
+    if (passwordNueva.length < 8) {
+      return setError('La nueva contraseña debe tener al menos 8 caracteres.');
     }
 
     setCargando(true);

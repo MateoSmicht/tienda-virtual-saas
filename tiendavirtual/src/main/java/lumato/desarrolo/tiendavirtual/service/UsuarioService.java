@@ -12,7 +12,8 @@ public interface UsuarioService {
     List<Usuario> getAllUsers();
     void removeUser(Long id);
 
-    void addUser(Usuario user, String tiendaSlug);
+    /** Crea un usuario desde el panel, siempre en la tienda del administrador logueado. */
+    void addUser(Usuario user);
 
     void updateUser(Long id, Usuario updateUser);
     List<Usuario> searchUser(String termino);

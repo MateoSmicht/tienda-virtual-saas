@@ -20,10 +20,25 @@ nslookup smisanperfumeria.lumatosystem.com.ar
 
 ## 1. Backend (en el VPS)
 
-Llevá los cambios del repo al VPS (por ejemplo, `git pull` en la carpeta del proyecto) y reconstruí:
+Llevá los cambios del repo al VPS (por ejemplo, `git pull` en la carpeta del proyecto).
+
+**Clave JWT (obligatoria).** El backend no arranca sin `JWT_SECRET`. Agregala al archivo `.env`
+que está junto a `docker-compose.yml` (no se sube a git):
 
 ```bash
 cd ~/ruta/al/proyecto          # donde está docker-compose.yml
+echo "JWT_SECRET=$(openssl rand -base64 48 | tr -d '\n')" >> .env
+chmod 600 .env
+```
+
+Cambiar la clave cierra todas las sesiones abiertas: admins y clientes vuelven a iniciar sesión.
+
+`ADMIN_SETUP_EMAIL` / `ADMIN_SETUP_PASSWORD` solo sirven para crear el primer admin en una base
+vacía. En el día a día dejalas sin definir.
+
+Reconstruí:
+
+```bash
 docker compose up -d --build
 curl -s http://127.0.0.1:8080/api/negocios/publico/datos?tiendaSlug=smisanperfumeria | head -c 300
 ```
@@ -57,7 +72,28 @@ sudo chown -R www-data:www-data /var/www/tienda-frontend
 rm -rf /tmp/tienda-frontend-dist
 ```
 
-## 4. Nginx (solo la primera vez)
+## 4. Nginx
+
+`lumato.conf` es la versión final con HTTPS, límite de peticiones y cabeceras de seguridad.
+Usa el certificado de `/etc/letsencrypt/live/lumatosystem.com.ar/`, así que necesita que el certificado
+ya exista (paso 5).
+
+### Actualizar la config en el VPS (servidor que ya tiene certificado)
+
+```bash
+sudo certbot certificates      # confirmá que el nombre del certificado sea lumatosystem.com.ar
+sudo cp /etc/nginx/sites-available/lumato /etc/nginx/sites-available/lumato.bak   # respaldo
+sudo mv /tmp/lumato.conf /etc/nginx/sites-available/lumato
+sudo nginx -t && sudo systemctl reload nginx
+# Si nginx -t falla: sudo mv /etc/nginx/sites-available/lumato.bak /etc/nginx/sites-available/lumato
+```
+
+(Antes subí el archivo con el `scp` de abajo.)
+
+### Servidor nuevo (primera vez)
+
+En un servidor nuevo, primero instalá Nginx con la config por defecto, emití el certificado (paso 5)
+y recién después copiá `lumato.conf`.
 
 ```powershell
 scp -P 5421 "C:\Lumato dev\deploy\nginx\lumato.conf" usuario@149.50.157.188:/tmp/lumato.conf
@@ -123,3 +159,18 @@ El comprador vuelve a `https://<slug>.lumatosystem.com.ar/pago/exito|fallo|pendi
 - [ ] Compartir producto por WhatsApp muestra foto y precio.
 - [ ] Email de recuperar contraseña llega con link a `https://smisanperfumeria.lumatosystem.com.ar/reset-password?...`.
 - [ ] Desde afuera, `149.50.157.188:8080` y `:3307` no responden.
+
+## Seguridad: verificación después de cada deploy
+
+```bash
+# Cabeceras (deben aparecer HSTS, CSP, X-Frame-Options, Permissions-Policy, sin versión de nginx)
+curl -sI https://smisanperfumeria.lumatosystem.com.ar | grep -iE "strict-transport|content-security|x-frame|permissions|server"
+
+# Límite de peticiones: a partir del intento ~11 seguido el login responde 429
+for i in $(seq 1 12); do curl -s -o /dev/null -w "%{http_code} " -X POST \
+  -H "Content-Type: application/json" -d '{"email":"x@x.com","password":"x"}' \
+  https://lumatosystem.com.ar/api/auth/login; done; echo
+```
+
+Si el panel deja de cargar algo después de activar la CSP, abrí la consola del navegador (F12):
+el mensaje "Refused to load ... Content Security Policy" indica qué dominio hay que agregar en `lumato.conf`.

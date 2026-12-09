@@ -7,7 +7,6 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/negocios")
-@CrossOrigin(origins = "*")
 public class NegocioController {
 
     @Autowired

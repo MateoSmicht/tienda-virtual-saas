@@ -1,5 +1,6 @@
 package lumato.desarrolo.tiendavirtual.controller;
 
+import jakarta.validation.Valid;
 import lumato.desarrolo.tiendavirtual.dto.AuthResponseDTO;
 import lumato.desarrolo.tiendavirtual.dto.RecuperarPasswordDTO;
 import lumato.desarrolo.tiendavirtual.dto.RequestLogin;
@@ -15,14 +16,13 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/auth")
-@CrossOrigin(origins = "*")
 public class AuthController {
 
     @Autowired
     private AuthService service;
 
     @PostMapping("/login")
-    public ResponseEntity<AuthResponseDTO> login(@RequestBody RequestLogin request) {
+    public ResponseEntity<AuthResponseDTO> login(@Valid @RequestBody RequestLogin request) {
         // Si la contraseña está mal, el servicio lanza la excepción.
         Usuario user = service.login(request.getEmail(), request.getPassword());
 
@@ -36,19 +36,19 @@ public class AuthController {
     }
 
     @PostMapping("/recuperar-password")
-    public ResponseEntity<?> solicitarRecuperacion(@RequestBody RecuperarPasswordDTO dto) {
+    public ResponseEntity<?> solicitarRecuperacion(@Valid @RequestBody RecuperarPasswordDTO dto) {
         try {
             service.solicitarRecuperacionPassword(dto.getEmail());
-            // Siempre devolvemos OK aunque el mail falle, para evitar ataques de enumeración (saber si un mail existe)
-            return ResponseEntity.ok(Map.of("mensaje", "Si el correo existe, se envió un enlace."));
         } catch (RuntimeException e) {
-            // Manejamos el error pero le devolvemos un mensaje seguro al cliente
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+            // Se registra en el servidor, pero el cliente recibe SIEMPRE la misma respuesta
+            System.err.println("Error en recuperación de password: " + e.getMessage());
         }
+        // Misma respuesta exista o no el email, para evitar ataques de enumeración
+        return ResponseEntity.ok(Map.of("mensaje", "Si el correo existe, se envió un enlace."));
     }
 
     @PostMapping("/reset-password")
-    public ResponseEntity<?> confirmarNuevaPassword(@RequestBody ResetPasswordDTO dto) {
+    public ResponseEntity<?> confirmarNuevaPassword(@Valid @RequestBody ResetPasswordDTO dto) {
         try {
             service.resetearPassword(dto.getToken(), dto.getNuevaPassword());
             return ResponseEntity.ok(Map.of("mensaje", "Contraseña cambiada con éxito."));

@@ -11,6 +11,11 @@ services:
       DB_URL: jdbc:mysql://db:3306/tienda_virtual?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true&createDatabaseIfNotExist=true
       DB_USERNAME: ${DB_USERNAME}
       DB_PASSWORD: ${DB_PASSWORD}
+      # Clave de firma de los tokens (obligatoria, 32+ caracteres). Generala con: openssl rand -base64 48
+      JWT_SECRET: ${JWT_SECRET:?Falta JWT_SECRET en el archivo .env}
+      # Solo para crear el primer administrador en una base vacía. Dejalas vacías en el día a día.
+      ADMIN_SETUP_EMAIL: ${ADMIN_SETUP_EMAIL:-}
+      ADMIN_SETUP_PASSWORD: ${ADMIN_SETUP_PASSWORD:-}
       # URLs públicas (webhook de Mercado Pago, retorno del comprador y links de emails)
       MP_WEBHOOK_URL: ${MP_WEBHOOK_URL:-https://lumatosystem.com.ar}
       FRONTEND_URL: ${FRONTEND_URL:-https://lumatosystem.com.ar}

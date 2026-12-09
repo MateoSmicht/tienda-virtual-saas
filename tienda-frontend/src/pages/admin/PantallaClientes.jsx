@@ -229,7 +229,7 @@ const guardarCliente = async (e) => {
               {!modoEdicion && (
                 <div>
                   <label className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-2 block">Contraseña</label>
-                  <input name="password" type="password" value={clienteActual.password} onChange={handleChange} onKeyDown={saltarConEnter} required
+                  <input name="password" type="password" value={clienteActual.password} onChange={handleChange} onKeyDown={saltarConEnter} required minLength={8}
                     className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-teal-500 text-slate-900 dark:text-white transition-all outline-none"
                   />
                 </div>

@@ -76,8 +76,12 @@ public class AuthServiceImp implements AuthService {
     @Override
     public void solicitarRecuperacionPassword(String email) {
         // 1. Buscamos al usuario
-        Usuario usuario = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("No existe una cuenta con ese correo electrónico."));
+        // Si el email no existe no se avisa nada: así nadie puede averiguar qué emails están registrados
+        Optional<Usuario> usuarioOpt = userRepository.findByEmail(email == null ? "" : email.trim());
+        if (usuarioOpt.isEmpty()) {
+            return;
+        }
+        Usuario usuario = usuarioOpt.get();
 
         // 2. Por seguridad, borramos cualquier token viejo que haya pedido antes y no usó
         passwordResetTokenRepository.deleteByUsuario(usuario);

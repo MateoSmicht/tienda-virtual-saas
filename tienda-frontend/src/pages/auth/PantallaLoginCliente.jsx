@@ -76,7 +76,14 @@ export const PantallaLoginCliente = ({ tiendaSlug: tiendaSlugProp }) => {
                     setPassword('');
                 } else {
                     const errorMsg = await response.text();
-                    setError(errorMsg || "Error al crear la cuenta. El email podría estar en uso.");
+                    let mensaje = errorMsg;
+                    try {
+                        const data = JSON.parse(errorMsg);
+                        mensaje = data.mensaje || data.error || errorMsg;
+                    } catch {
+                        // la respuesta no era JSON: se muestra tal cual
+                    }
+                    setError(mensaje || "Error al crear la cuenta. El email podría estar en uso.");
                 }
             }
         } catch (err) {
@@ -214,6 +221,7 @@ export const PantallaLoginCliente = ({ tiendaSlug: tiendaSlugProp }) => {
                             <input
                                 type="password"
                                 required
+                                minLength={isLogin ? undefined : 8}
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
                                 className="w-full pl-11 pr-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all dark:text-white"
@@ -223,7 +231,7 @@ export const PantallaLoginCliente = ({ tiendaSlug: tiendaSlugProp }) => {
                         {!isLogin && (
                             <p className="text-[10px] text-slate-400 font-medium mt-2 flex items-center gap-1">
                                 <span className="material-symbols-outlined text-[14px]">info</span>
-                                Mínimo 6 caracteres
+                                Mínimo 8 caracteres
                             </p>
                         )}
                     </div>

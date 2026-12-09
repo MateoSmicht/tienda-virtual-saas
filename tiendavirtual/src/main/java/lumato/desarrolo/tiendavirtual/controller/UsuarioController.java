@@ -1,5 +1,6 @@
 package lumato.desarrolo.tiendavirtual.controller;
 
+import jakarta.validation.Valid;
 import lumato.desarrolo.tiendavirtual.dto.CambiarPasswordDTO;
 import lumato.desarrolo.tiendavirtual.dto.EditarPerfilDTO;
 import lumato.desarrolo.tiendavirtual.dto.RegistroRequestDTO;
@@ -16,7 +17,6 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api")
-@CrossOrigin(origins = "*")
 public class UsuarioController {
 
     @Autowired
@@ -55,7 +55,7 @@ public class UsuarioController {
     // Usado por PantallaClientes.jsx. Respeta el Rol enviado (ADMIN/CLIENTE).
     // =================================================================
     @PostMapping("/user")
-    public ResponseEntity<?> crearUsuarioDesdePanel(@RequestBody RegistroRequestDTO request) {
+    public ResponseEntity<?> crearUsuarioDesdePanel(@Valid @RequestBody RegistroRequestDTO request) {
         Usuario nuevoUsuario = new Usuario();
         nuevoUsuario.setNombre(request.getNombre());
         nuevoUsuario.setApellido(request.getApellido());
@@ -66,7 +66,7 @@ public class UsuarioController {
         // Asignamos el rol que viene desde el <select> del frontend
         nuevoUsuario.setRol(request.getRol());
 
-        service.addUser(nuevoUsuario, request.getTiendaSlug());
+        service.addUser(nuevoUsuario);
 
         return ResponseEntity.ok(Map.of("mensaje", "Usuario creado con éxito desde el panel"));
     }
@@ -76,7 +76,7 @@ public class UsuarioController {
     // Usado por PantallaLoginCliente.jsx. Fuerza siempre el rol a CLIENTE.
     // =================================================================
     @PostMapping("/register")
-    public ResponseEntity<?> registrarClientePublico(@RequestBody RegistroRequestDTO request) {
+    public ResponseEntity<?> registrarClientePublico(@Valid @RequestBody RegistroRequestDTO request) {
         Usuario nuevoUsuario = new Usuario();
         nuevoUsuario.setNombre(request.getNombre());
         nuevoUsuario.setApellido(request.getApellido());
@@ -99,7 +99,7 @@ public class UsuarioController {
     @PutMapping("/user/me")
     public ResponseEntity<?> actualizarMiPerfil(
             @RequestHeader("Authorization") String authHeader,
-            @RequestBody EditarPerfilDTO dto) {
+            @Valid @RequestBody EditarPerfilDTO dto) {
         try {
             Usuario usuario = authService.obtenerUsuarioDelToken(authHeader);
             service.actualizarPerfil(usuario.getId(), dto);
@@ -113,7 +113,7 @@ public class UsuarioController {
     @PutMapping("/user/me/password")
     public ResponseEntity<?> cambiarMiPassword(
             @RequestHeader("Authorization") String authHeader,
-            @RequestBody CambiarPasswordDTO dto) {
+            @Valid @RequestBody CambiarPasswordDTO dto) {
         try {
             Usuario usuario = authService.obtenerUsuarioDelToken(authHeader);
             service.cambiarPassword(usuario.getId(), dto.getPasswordActual(), dto.getPasswordNueva());

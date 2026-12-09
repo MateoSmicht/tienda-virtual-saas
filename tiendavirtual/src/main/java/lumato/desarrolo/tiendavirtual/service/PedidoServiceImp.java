@@ -94,7 +94,9 @@ public class PedidoServiceImp implements PedidoService {
         if (ejecutorCompra.getRol().name().equals("ADMIN") || ejecutorCompra.getRol().name().equals("CAJERO")) {
             cajeroId = ejecutorCompra.getId();
             if (request.getUsuarioId() != null) {
-                cliente = usuarioRepository.findById(request.getUsuarioId()).orElse(null);
+                // SEGURIDAD MULTI-TENANT: el cliente debe ser de esta misma tienda
+                cliente = usuarioRepository.findByIdAndNegocioId(request.getUsuarioId(), negocioActual.getId())
+                        .orElseThrow(() -> new IllegalStateException("El cliente seleccionado no pertenece a esta tienda."));
             }
         } else {
             cliente = ejecutorCompra;
@@ -118,8 +120,23 @@ public class PedidoServiceImp implements PedidoService {
 
         Double totalPedido = 0.0;
 
+        // Validación en servidor (además de @Valid en el controlador): nada de cantidades 0 o negativas
+        if (request.getItems() == null || request.getItems().isEmpty()) {
+            throw new IllegalStateException("El pedido no tiene productos.");
+        }
+
         for (ItemCarritoDTO item : request.getItems()) {
+            if (item.getProductoId() == null || item.getCantidad() == null || item.getCantidad() < 1) {
+                throw new IllegalStateException("Cantidad inválida en el pedido.");
+            }
+
             Producto productoActualizado = productoService.obtenerPorId(item.getProductoId());
+
+            // SEGURIDAD MULTI-TENANT: no se pueden mezclar productos de otra tienda
+            if (productoActualizado == null || productoActualizado.getNegocio() == null
+                    || !productoActualizado.getNegocio().getId().equals(negocioFinal.getId())) {
+                throw new IllegalStateException("Uno de los productos no pertenece a esta tienda.");
+            }
 
             Boolean controla = (productoActualizado.getControlarStock() != null) ? productoActualizado.getControlarStock() : false;
             if (controla) {
@@ -445,6 +462,10 @@ public class PedidoServiceImp implements PedidoService {
         Pedido pedido = pedidoRepository.findByIdAndNegocioId(pedidoId, negocioId)
                 .orElseThrow(() -> new RuntimeException("Pedido no encontrado."));
 
+        if (cantidadSuma == null || cantidadSuma < 1) {
+            throw new IllegalStateException("La cantidad a agregar debe ser al menos 1.");
+        }
+
         // 🔥 REGLA DE ORO: Solo se edita si está PENDIENTE
         if (pedido.getEstado() != EstadoPedido.PENDIENTE) {
             throw new IllegalStateException("Para modificar los productos, primero debes pasar el pedido a estado PENDIENTE.");
@@ -458,7 +479,8 @@ public class PedidoServiceImp implements PedidoService {
             DetallePedido detalle = detalleExistente.get();
             detalle.setCantidad(detalle.getCantidad() + cantidadSuma);
         } else {
-            Producto producto = productoRepository.findById(productoId)
+            // SEGURIDAD MULTI-TENANT: solo productos de la misma tienda del pedido
+            Producto producto = productoRepository.findByIdAndNegocioId(productoId, negocioId)
                     .orElseThrow(() -> new RuntimeException("Producto no encontrado."));
 
             DetallePedido nuevoDetalle = new DetallePedido();

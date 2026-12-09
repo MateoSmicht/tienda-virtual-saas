@@ -24,7 +24,6 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/productos")
-@CrossOrigin(origins = "*") // Permite que tu frontend HTML/JS se conecte sin bloqueos de seguridad CORS
 public class ProductoController {
 
     @Autowired

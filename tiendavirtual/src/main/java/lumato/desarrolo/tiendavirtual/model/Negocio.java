@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.ToString;
 
 import java.time.LocalDateTime;
 
@@ -39,6 +40,9 @@ public class Negocio {
 
     private LocalDateTime fechaRegistro = LocalDateTime.now();
 
+    // Secreto de la cuenta de Mercado Pago del local: nunca sale en el JSON de la API ni en logs.
+    @JsonIgnore
+    @ToString.Exclude
     private String mpAccessToken;
     // --- Configuración de Pagos ---
 
