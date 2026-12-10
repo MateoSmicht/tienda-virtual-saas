@@ -83,7 +83,7 @@ export const MobileNav = () => {
                             window.scrollTo({ top: 0, behavior: 'instant' });
                             // Pequeño delay para que el scroll termine y luego enfocamos el input
                             setTimeout(() => {
-                                const searchInput = document.querySelector('header input[type="text"]');
+                                const searchInput = document.getElementById('buscador-tienda');
                                 if (searchInput) searchInput.focus();
                             }, 50);
                         }} 

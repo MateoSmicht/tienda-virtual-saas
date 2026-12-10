@@ -56,6 +56,9 @@ if (-not (Test-Path $ConfigPath)) {
 }
 $Cfg = Import-PowerShellDataFile $ConfigPath
 if ($Cfg.User -eq 'usuario') { Stop-Deploy "Completa el usuario SSH en deploy\deploy.config.psd1." }
+if ($Cfg.ProjectDir -match '[:\\]') {
+    Stop-Deploy "ProjectDir ('$($Cfg.ProjectDir)') parece una carpeta de Windows. Tiene que ser la carpeta del proyecto DENTRO del VPS, por ejemplo '/root/tienda-virtual-saas'."
+}
 $Target = "$($Cfg.User)@$($Cfg.Host)"
 
 foreach ($exe in 'git', 'ssh', 'scp') {
@@ -129,10 +132,12 @@ if [ "__BACKEND__" = "1" ]; then
   echo "==> [VPS] Backend: git pull + docker compose"
   PROJECT_DIR='__PROJECT__'
   cd "${PROJECT_DIR/#\~/$HOME}"
+  # Docker Compose v2 ("docker compose") o v1 ("docker-compose"), el que tenga el VPS
+  if docker compose version >/dev/null 2>&1; then DC="docker compose"; else DC="docker-compose"; fi
   git pull --ff-only
-  docker compose up -d --build
+  $DC up -d --build
   docker image prune -f >/dev/null
-  docker compose ps
+  $DC ps
 fi
 
 if [ "__FRONTEND__" = "1" ]; then

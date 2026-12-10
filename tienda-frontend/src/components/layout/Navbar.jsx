@@ -24,6 +24,8 @@ export const Navbar = ({ tiendaSlug }) => {
     const [resultadosRapidos, setResultadosRapidos] = useState([]);
     const [mostrarDropdown, setMostrarDropdown] = useState(false);
     const dropdownRef = useRef(null);
+    const inputBusquedaRef = useRef(null);
+    const [buscadorActivo, setBuscadorActivo] = useState(false);
 
     // ==========================================
     // ESTADOS Y LÓGICA DE TIENDA (IGUAL QUE CHECKOUT)
@@ -144,13 +146,28 @@ export const Navbar = ({ tiendaSlug }) => {
 
     useEffect(() => {
         const handleClickFuera = (e) => {
+            // La flecha de "cerrar búsqueda" se maneja sola (si no, al cerrarse aparece el logo bajo el dedo)
+            if (e.target.closest?.("[data-cerrar-busqueda]")) return;
             if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
                 setMostrarDropdown(false);
+                setBuscadorActivo(false);
             }
         };
         document.addEventListener('mousedown', handleClickFuera);
-        return () => document.removeEventListener('mousedown', handleClickFuera);
+        document.addEventListener('touchstart', handleClickFuera, { passive: true });
+        return () => {
+            document.removeEventListener('mousedown', handleClickFuera);
+            document.removeEventListener('touchstart', handleClickFuera);
+        };
     }, []);
+
+    // En celulares, al tocar el buscador se ocultan el logo y los íconos y la barra
+    // ocupa todo el ancho, para que se lean bien los resultados.
+    const cerrarBuscador = () => {
+        setBuscadorActivo(false);
+        setMostrarDropdown(false);
+        inputBusquedaRef.current?.blur();
+    };
 
     useEffect(() => {
         if (!busquedaLocal.trim() || busquedaLocal === busquedaURL) {
@@ -177,6 +194,8 @@ export const Navbar = ({ tiendaSlug }) => {
         if (e.key === 'Enter') {
             e.preventDefault();
             ejecutarBusqueda(busquedaLocal);
+        } else if (e.key === 'Escape') {
+            cerrarBuscador();
         }
     };
 
@@ -187,6 +206,8 @@ export const Navbar = ({ tiendaSlug }) => {
 
     const ejecutarBusqueda = (termino) => {
         setMostrarDropdown(false);
+        setBuscadorActivo(false);
+        inputBusquedaRef.current?.blur(); // cierra el teclado del celular
         if (location.pathname !== '/') {
             navigate(`/?busqueda=${encodeURIComponent(termino)}`);
             setTimeout(hacerScrollAlCatalogo, 600);
@@ -211,7 +232,7 @@ export const Navbar = ({ tiendaSlug }) => {
             <div className="mx-auto flex max-w-7xl items-center justify-between gap-1.5 sm:gap-4 lg:gap-6 px-2.5 sm:px-4 lg:px-8 py-2 sm:py-2.5 lg:py-3.5">
                 
                 {/* NOMBRE DEL NEGOCIO DINÁMICO (Visible en mobile y desktop, adaptado) */}
-                <Link to="/" className="flex items-center gap-1.5 sm:gap-2 group shrink-0 min-w-0 max-w-[125px] xs:max-w-[145px] sm:max-w-[220px] lg:max-w-xs transition-transform active:scale-95" title={nombreTienda}>
+                <Link to="/" className={`${buscadorActivo ? 'hidden sm:flex' : 'flex'} items-center gap-1.5 sm:gap-2 group shrink-0 min-w-0 max-w-[125px] xs:max-w-[145px] sm:max-w-[220px] lg:max-w-xs transition-transform active:scale-95`} title={nombreTienda}>
                     {(logoTienda || nombreTienda) && (
                         <LogoNegocio
                             logoUrl={logoTienda}
@@ -230,14 +251,30 @@ export const Navbar = ({ tiendaSlug }) => {
                     </div>
                 </Link>
 
-                <div className="flex flex-1 items-center justify-center px-1 sm:px-4 lg:px-12 max-w-xl">
+                {/* Celular con el buscador abierto: flecha para cerrarlo y volver a ver el logo */}
+                {buscadorActivo && (
+                    <button
+                        type="button"
+                        data-cerrar-busqueda
+                        onClick={cerrarBuscador}
+                        className="sm:hidden shrink-0 -ml-1 size-9 flex items-center justify-center rounded-full text-slate-500 hover:text-primary hover:bg-slate-100 transition-colors"
+                        aria-label="Cerrar búsqueda"
+                    >
+                        <span className="material-symbols-outlined text-[22px]">arrow_back</span>
+                    </button>
+                )}
+
+                <div className={`flex flex-1 items-center justify-center sm:px-4 lg:px-12 ${buscadorActivo ? 'px-0 max-w-none sm:max-w-xl' : 'px-1 max-w-xl'}`}>
                     <div className="relative w-full" ref={dropdownRef}>
                         <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-2.5 sm:pl-3 z-10">
                             <span className="material-symbols-outlined text-slate-400 text-[16px] sm:text-[18px] lg:text-[20px]">search</span>
                         </div>
                         
-                        <input 
-                            type="text"
+                        <input
+                            ref={inputBusquedaRef}
+                            id="buscador-tienda"
+                            type="search"
+                            enterKeyHint="search"
                             value={busquedaLocal}
                             onChange={(e) => {
                                 setBusquedaLocal(e.target.value);
@@ -245,10 +282,11 @@ export const Navbar = ({ tiendaSlug }) => {
                             }}
                             onKeyDown={manejarEnter}
                             onFocus={() => {
+                                setBuscadorActivo(true);
                                 if (resultadosRapidos.length > 0) setMostrarDropdown(true);
                             }}
-                            placeholder="Buscar..." 
-                            className="block w-full rounded-full border border-slate-200/80 dark:border-slate-700 bg-slate-50/70 py-1.5 pl-8 pr-7 sm:py-2 sm:pl-9 sm:pr-8 lg:py-2.5 lg:pl-11 lg:pr-10 text-xs lg:text-sm text-slate-900 focus:border-primary focus:bg-white focus:ring-4 focus:ring-primary/10 dark:bg-slate-800/80 dark:text-slate-200 outline-none transition-all relative z-10 shadow-inner" 
+                            placeholder={buscadorActivo ? 'Buscar productos...' : 'Buscar...'}
+                            className={`block w-full rounded-full border border-slate-200/80 dark:border-slate-700 bg-slate-50/70 pl-8 pr-7 sm:py-2 sm:pl-9 sm:pr-8 sm:text-xs lg:py-2.5 lg:pl-11 lg:pr-10 lg:text-sm ${buscadorActivo ? 'py-2 text-base' : 'py-1.5 text-xs'} [&::-webkit-search-cancel-button]:hidden text-slate-900 focus:border-primary focus:bg-white focus:ring-4 focus:ring-primary/10 dark:bg-slate-800/80 dark:text-slate-200 outline-none transition-all relative z-10 shadow-inner`}
                         />
                         
                         {busquedaLocal && (
@@ -280,7 +318,8 @@ export const Navbar = ({ tiendaSlug }) => {
                                                     style={{ backgroundImage: `url("${p.imagenUrl || 'https://via.placeholder.com/150'}")` }}
                                                 ></div>
                                                 <div className="flex-1 text-left min-w-0">
-                                                    <p className="font-bold text-slate-800 dark:text-slate-200 text-sm truncate">{p.nombre}</p>
+                                                    {/* Hasta 2 líneas: en celular el nombre completo no entra en una */}
+                                                    <p className="font-bold text-slate-800 dark:text-slate-200 text-sm leading-snug line-clamp-2">{p.nombre}</p>
                                                     <p className="font-black text-primary text-sm">${p.esOferta ? p.precioOferta.toLocaleString() : p.precio.toLocaleString()}</p>
                                                 </div>
                                                 <span className="material-symbols-outlined text-slate-300 dark:text-slate-600 text-[18px]">call_made</span>
@@ -300,7 +339,7 @@ export const Navbar = ({ tiendaSlug }) => {
                     </div>
                 </div>
 
-                <div className="flex items-center gap-1 sm:gap-1.5 lg:gap-3 shrink-0">
+                <div className={`${buscadorActivo ? 'hidden sm:flex' : 'flex'} items-center gap-1 sm:gap-1.5 lg:gap-3 shrink-0`}>
                     
                     {/* PERFIL */}
                     {token ? (
