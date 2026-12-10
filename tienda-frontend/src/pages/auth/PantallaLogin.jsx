@@ -1,17 +1,21 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { API_URL } from '../../services/api'; 
+import { API_URL } from '../../services/api';
+import { interpretarErrorLogin, mensajeCredencialesInvalidas, useBloqueoLogin } from '../../hooks/useBloqueoLogin';
+import { AvisoBloqueoLogin } from '../../components/auth/AvisoBloqueoLogin';
 
 const PantallaLogin = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState(null);
-  
+  const { bloqueado, segundos, bloquear } = useBloqueoLogin(email);
+
   const navigate = useNavigate();
 
   const manejarLogin = async (e) => {
     e.preventDefault();
+    if (bloqueado) return;
     setCargando(true);
     setError(null);
 
@@ -26,13 +30,19 @@ const PantallaLogin = () => {
         const data = await response.json();
         
         localStorage.setItem('token', data.token);
-        
-        navigate('/dashboard'); 
-        
-      } else if (response.status === 401 || response.status === 403) {
-        setError("Email o contraseña incorrectos. Intentá nuevamente.");
+        if (data.nombreNegocio) localStorage.setItem('nombreNegocio', data.nombreNegocio);
+
+        navigate('/dashboard');
+
       } else {
-        setError("Ocurrió un error al intentar iniciar sesión.");
+        const fallo = await interpretarErrorLogin(response);
+        if (fallo.tipo === 'bloqueo') {
+          bloquear(fallo.segundos, fallo.porCuenta ? email : null);
+        } else if (fallo.tipo === 'credenciales') {
+          setError(mensajeCredencialesInvalidas(fallo.intentosRestantes));
+        } else {
+          setError("Ocurrió un error al intentar iniciar sesión.");
+        }
       }
     } catch (err) {
       setError("No se pudo conectar con el servidor.");
@@ -53,7 +63,9 @@ const PantallaLogin = () => {
           <p className="text-slate-500 mt-2 text-sm">Ingresá tus credenciales para acceder al panel de administración.</p>
         </div>
 
-        {error && (
+        {bloqueado && <AvisoBloqueoLogin segundos={segundos} />}
+
+        {error && !bloqueado && (
           <div className="mb-6 p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl flex items-center gap-3 text-red-600 dark:text-red-400 text-sm font-medium animate-shake">
             <span className="material-symbols-outlined">error</span>
             {error}
@@ -85,7 +97,7 @@ const PantallaLogin = () => {
             </div>
           </div>
 
-          <button type="submit" disabled={cargando} className={`w-full py-3.5 rounded-xl font-bold text-white transition-all flex items-center justify-center gap-2 mt-4 ${cargando ? 'bg-teal-400 cursor-not-allowed' : 'bg-teal-600 hover:bg-teal-700 shadow-lg shadow-teal-500/30 hover:-translate-y-0.5'}`}>
+          <button type="submit" disabled={cargando || bloqueado} className={`w-full py-3.5 rounded-xl font-bold text-white transition-all flex items-center justify-center gap-2 mt-4 ${(cargando || bloqueado) ?'bg-teal-400 cursor-not-allowed' : 'bg-teal-600 hover:bg-teal-700 shadow-lg shadow-teal-500/30 hover:-translate-y-0.5'}`}>
             {cargando ? <span className="material-symbols-outlined animate-spin">sync</span> : <>Ingresar al Sistema <span className="material-symbols-outlined text-[20px]">arrow_forward</span></>}
           </button>
         </form>

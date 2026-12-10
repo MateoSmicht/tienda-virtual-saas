@@ -1,5 +1,7 @@
 package lumato.desarrolo.tiendavirtual.service;
 
+import lumato.desarrolo.tiendavirtual.exception.CredencialesInvalidasException;
+import lumato.desarrolo.tiendavirtual.exception.LoginBloqueadoException;
 import lumato.desarrolo.tiendavirtual.model.Negocio;
 import lumato.desarrolo.tiendavirtual.model.PasswordResetToken;
 import lumato.desarrolo.tiendavirtual.model.Usuario;
@@ -29,19 +31,32 @@ public class AuthServiceImp implements AuthService {
     private EmailService emailService;
     @Autowired
     private PasswordResetTokenRepository passwordResetTokenRepository;
+    @Autowired
+    private LoginIntentosService loginIntentosService;
 
     @Override
     public Usuario login(String email, String password) {
+        // 0. Cuenta bloqueada por demasiados intentos: ni se mira la contraseña
+        long segundosBloqueo = loginIntentosService.segundosDeBloqueo(email);
+        if (segundosBloqueo > 0) {
+            throw new LoginBloqueadoException(segundosBloqueo);
+        }
+
         // 1. Buscamos el usuario por email
         Optional<Usuario> userOpt = userRepository.findByEmail(email);
 
         // 2. Si existe, verificamos que la contraseña cruda coincida con el hash de la BD
         if (userOpt.isPresent() && passwordEncoder.matches(password, userOpt.get().getPassword())) {
+            loginIntentosService.registrarExito(email);
             return userOpt.get();
         }
 
-        // 3. Si falla, tiramos una excepción estándar de Spring Security
-        throw new BadCredentialsException("Email o contraseña incorrectos");
+        // 3. Si falla, se cuenta el intento (exista o no el email, para no revelar qué cuentas existen)
+        int intentosRestantes = loginIntentosService.registrarFallo(email);
+        if (intentosRestantes == 0) {
+            throw new LoginBloqueadoException(LoginIntentosService.DURACION_BLOQUEO.getSeconds());
+        }
+        throw new CredencialesInvalidasException(intentosRestantes);
     }
 
     @Override

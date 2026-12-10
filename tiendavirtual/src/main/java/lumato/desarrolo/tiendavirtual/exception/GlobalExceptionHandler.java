@@ -94,6 +94,28 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
     }
 
+    // Login: email o contraseña incorrectos, avisando cuántos intentos quedan antes del bloqueo
+    @ExceptionHandler(CredencialesInvalidasException.class)
+    public ResponseEntity<Map<String, Object>> manejarCredencialesInvalidas(CredencialesInvalidasException ex) {
+        Map<String, Object> cuerpo = new HashMap<>();
+        cuerpo.put("mensaje", ex.getMessage());
+        cuerpo.put("codigo", 401);
+        cuerpo.put("intentosRestantes", ex.getIntentosRestantes());
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(cuerpo);
+    }
+
+    // Login: cuenta bloqueada temporalmente por demasiados intentos fallidos
+    @ExceptionHandler(LoginBloqueadoException.class)
+    public ResponseEntity<Map<String, Object>> manejarLoginBloqueado(LoginBloqueadoException ex) {
+        Map<String, Object> cuerpo = new HashMap<>();
+        cuerpo.put("mensaje", ex.getMessage());
+        cuerpo.put("codigo", 429);
+        cuerpo.put("segundosRestantes", ex.getSegundosRestantes());
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header("Retry-After", String.valueOf(ex.getSegundosRestantes()))
+                .body(cuerpo);
+    }
+
     //errores de Login (Contraseña incorrecta)
     @ExceptionHandler(BadCredentialsException.class)
     public ResponseEntity<ErrorDetalle> handleBadCredentialsException(BadCredentialsException ex, HttpServletRequest request) {

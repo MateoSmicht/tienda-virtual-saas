@@ -29,7 +29,9 @@ public class NegocioController {
                             "costoEnvio", negocio.getCostoEnvio() != null ? negocio.getCostoEnvio() : 0.0,
                             "costoServicio", negocio.getCostoServicio() != null ? negocio.getCostoServicio() : 0.0,
                             "whatsapp", negocio.getTelefonoWhatsapp() != null ? negocio.getTelefonoWhatsapp() : "",
-                            "mercadoPagoHabilitado", mpHabilitado
+                            "mercadoPagoHabilitado", mpHabilitado,
+                            // Ruta del logo servido por el propio sitio (ej: /logos/smisan.jpg) o URL completa
+                            "logoUrl", negocio.getLogoUrl() != null ? negocio.getLogoUrl() : ""
                     ));
                 })
                 .orElse(ResponseEntity.notFound().build());

@@ -648,12 +648,17 @@ const PantallaPedidos = () => {
                     onClick={() => {
                       const telefono = pedidoSeleccionado.usuario?.telefono || '';
                       if (!telefono) return alert("El cliente no tiene teléfono registrado.");
-                      const mensaje = `¡Hola ${pedidoSeleccionado.usuario?.nombre}! Te contactamos de V-PERFUMERY. 
-                        Tu pedido #${pedidoSeleccionado.id} se encuentra en estado *${pedidoSeleccionado.estado}*. 
-
-                        El total de tu orden es de *$${pedidoSeleccionado.total.toLocaleString()}*.
-                        ¡Cualquier duda consultanos por acá!`;
-                      window.open(`https://wa.me/${telefono.replace(/\\D/g, '')}?text=${encodeURIComponent(mensaje)}`, '_blank');
+                      // Nombre del negocio: el del pedido o el guardado al iniciar sesión
+                      const nombreNegocio = pedidoSeleccionado.negocio?.nombre || localStorage.getItem('nombreNegocio') || 'nuestra tienda';
+                      const mensaje = [
+                        `¡Hola ${pedidoSeleccionado.usuario?.nombre || ''}! Te contactamos de *${nombreNegocio}*.`,
+                        `Tu pedido #${pedidoSeleccionado.id} se encuentra en estado *${pedidoSeleccionado.estado}*.`,
+                        '',
+                        `El total de tu orden es de *$${Number(pedidoSeleccionado.total || 0).toLocaleString('es-AR')}*.`,
+                        '¡Cualquier duda consultanos por acá!',
+                      ].join('\n');
+                      // Solo los dígitos del teléfono (antes el regex /\\D/ no sacaba espacios ni guiones)
+                      window.open(`https://wa.me/${telefono.replace(/\D/g, '')}?text=${encodeURIComponent(mensaje)}`, '_blank', 'noopener,noreferrer');
                     }}
                     className="w-full sm:w-auto bg-emerald-500 hover:bg-emerald-600 text-white px-6 py-2.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 transition-all hover:-translate-y-0.5"
                   >

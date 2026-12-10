@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { fetchConToken } from '../../services/api'; // Ajustá la ruta si es necesario
 import { HeroSection } from '../../components/store/HeroSection';
+import { CartProvider } from '../../context/CartContext';
+import { FavoritesProvider } from '../../context/FavoritesContext';
 
 const PantallaBanner = () => {
     // Agregamos 'variante' al estado inicial
@@ -30,13 +32,21 @@ const PantallaBanner = () => {
                 ]);
 
                 if (resBanner.ok) {
-                    const dataBanner = await resBanner.json();
-                    if (dataBanner) setBanner(dataBanner);
+                    const dataBanner = await resBanner.json().catch(() => null);
+                    // Se completan los campos vacíos (null) para que los inputs no se rompan
+                    if (dataBanner) {
+                        setBanner(prev => ({
+                            ...prev,
+                            ...Object.fromEntries(Object.entries(dataBanner).filter(([, v]) => v != null)),
+                        }));
+                    }
                 }
 
                 if (resOfertas.ok) {
+                    // El endpoint devuelve una página ({ content: [...] }), no una lista
                     const dataOfertas = await resOfertas.json();
-                    setProductosOferta(dataOfertas || []);
+                    const lista = Array.isArray(dataOfertas) ? dataOfertas : dataOfertas?.content;
+                    setProductosOferta(Array.isArray(lista) ? lista : []);
                 }
             } catch (err) {
                 console.error("Error cargando configuración:", err);
@@ -210,14 +220,20 @@ const PantallaBanner = () => {
                         </div>
                         
                         {/* Acá se dibuja exactamente lo mismo que ve el cliente */}
-                        <div className="flex-1 pointer-events-none">
-                            <HeroSection 
+                        {/* Las tarjetas de producto usan el carrito y los favoritos, que solo existen en la tienda:
+                            se les dan proveedores propios para la vista previa (no guardan nada que se use) */}
+                        <div className="flex-1 pointer-events-none" aria-hidden="true">
+                            <FavoritesProvider>
+                            <CartProvider>
+                            <HeroSection
                                 variante={banner.variante} // Pasa "banner" o "productos" dinámicamente
                                 datosBanner={banner} 
                                 productosOferta={productosOferta} // Pasa los productos reales en oferta
                                 onVerOfertas={() => {}}
                                 onVerTodo={() => {}}
                             />
+                            </CartProvider>
+                            </FavoritesProvider>
                         </div>
                         <p className="text-center text-xs text-slate-400 mt-4">
                             * Los botones de compra están deshabilitados en la vista previa.

@@ -4,19 +4,65 @@
 <head>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap"
     rel="stylesheet" />
-  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
+  <!-- display=block: mientras carga la fuente, los íconos quedan invisibles en vez de mostrar su nombre en texto -->
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block"
     rel="stylesheet" />
   <meta charset="UTF-8" />
-  <link rel="icon" type="image/jpeg" href="/logo-smisan.jpg" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Tienda Oficial Online</title>
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Tienda Oficial Online" />
   <meta property="og:description" content="Explorá nuestro catálogo de productos y comprá online de forma rápida y segura." />
   <meta name="twitter:card" content="summary_large_image" />
+
+  <!-- Pantalla de carga: CSS en línea para que se vea al instante, antes de que cargue la app.
+       La maneja src/utils/pantallaCarga.js (pone el logo/nombre del negocio y la oculta). -->
+  <style>
+    #pantalla-carga {
+      position: fixed; inset: 0; z-index: 9999;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+      background: #f6f8f8; color: #0f172a;
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      transition: opacity .35s ease, visibility .35s ease;
+    }
+    #pantalla-carga.oculta { opacity: 0; visibility: hidden; pointer-events: none; }
+    #pantalla-carga .pc-anillo {
+      position: relative; width: 112px; height: 112px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    #pantalla-carga .pc-anillo::before {
+      content: ""; position: absolute; inset: 0; border-radius: 50%;
+      border: 3px solid rgba(23, 207, 191, .18); border-top-color: #17cfbf;
+      animation: pc-girar .9s linear infinite;
+    }
+    #pantalla-carga .pc-logo {
+      width: 84px; height: 84px; border-radius: 50%; overflow: hidden;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(23, 207, 191, .12); color: #0d9488;
+      font-size: 34px; font-weight: 900;
+      animation: pc-latir 1.6s ease-in-out infinite;
+    }
+    #pantalla-carga .pc-logo img { width: 100%; height: 100%; object-fit: cover; }
+    #pantalla-carga .pc-nombre {
+      margin: 0; min-height: 1.4em; max-width: 80vw; text-align: center;
+      font-size: 15px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase;
+    }
+    @keyframes pc-girar { to { transform: rotate(360deg); } }
+    @keyframes pc-latir { 0%, 100% { transform: scale(1); } 50% { transform: scale(.94); } }
+    @media (prefers-reduced-motion: reduce) {
+      #pantalla-carga .pc-anillo::before, #pantalla-carga .pc-logo { animation-duration: 3s; }
+    }
+  </style>
 </head>
 
 <body>
+  <div id="pantalla-carga" role="status" aria-live="polite" aria-label="Cargando">
+    <div class="pc-anillo">
+      <div class="pc-logo" id="pantalla-carga-logo"></div>
+    </div>
+    <p class="pc-nombre" id="pantalla-carga-nombre"></p>
+  </div>
   <div id="root"></div>
   <script type="module" src="/src/main.jsx"></script>
 </body>

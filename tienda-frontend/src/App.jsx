@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { jwtDecode } from "jwt-decode";
 
 // Importaciones del Admin
@@ -40,6 +40,14 @@ import { PantallaRecuperarPassword } from './pages/auth/PantallaRecuperarPasswor
 import { PoliticaPrivacidad } from './pages/legal/PoliticaPrivacidad';
 import { TerminosCondiciones } from './pages/legal/TerminosCondiciones';
 import { obtenerSlugDelHost } from './utils/dominio';
+import { ErrorBoundary } from './components/ErrorBoundary';
+
+// Si una pantalla falla, muestra un aviso en vez de dejar todo en blanco.
+// Al cambiar de ruta se vuelve a intentar.
+const PantallaSegura = ({ children }) => {
+  const { pathname } = useLocation();
+  return <ErrorBoundary resetKey={pathname}>{children}</ErrorBoundary>;
+};
 
 
 // ========================================================
@@ -105,7 +113,7 @@ const AdminLayout = ({ children }) => {
       <div className="flex-1 flex flex-col overflow-hidden">
         <Header />
         <main className="flex-1 overflow-y-auto">
-          {children}
+          <PantallaSegura>{children}</PantallaSegura>
         </main>
       </div>
     </div>
@@ -120,7 +128,7 @@ const StoreLayout = ({ children, tiendaSlug }) => {
     <div className="relative flex min-h-screen flex-col bg-background-light dark:bg-background-dark text-slate-900 dark:text-slate-100 font-display">
       <Navbar tiendaSlug={tiendaSlug} />
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 lg:px-8">
-        {children}
+        <PantallaSegura>{children}</PantallaSegura>
       </main>
       <MobileNav /> 
     </div>
@@ -141,6 +149,7 @@ function App() {
       <BrowserRouter>
         <FavoritesProvider>
         <CartProvider>
+          <PantallaSegura>
           <Routes>
             {/* Pasamos el subdominio como prop para que hagan los fetch */}
             <Route path="/" element={<StoreLayout tiendaSlug={subdominio}><Storefront tiendaSlug={subdominio} /></StoreLayout>} />
@@ -166,6 +175,7 @@ function App() {
             {/* Redirección de seguridad: Un cliente no puede entrar al panel admin por acá */}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </PantallaSegura>
         </CartProvider>
         </FavoritesProvider>
       </BrowserRouter>
@@ -177,6 +187,7 @@ function App() {
   // --------------------------------------------------------
   return (
     <BrowserRouter>
+      <PantallaSegura>
       <Routes>
         
         {/* Hasta que armes la Landing Page, si entran a LumatoSystem van directo al Login de admin */}
@@ -208,6 +219,7 @@ function App() {
         {/* Cualquier URL basura en LumatoSystem redirige al login admin */}
         <Route path="*" element={<Navigate to="/admin/login" replace />} />
       </Routes>
+      </PantallaSegura>
     </BrowserRouter>
   );
 }

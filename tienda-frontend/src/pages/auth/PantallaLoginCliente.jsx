@@ -3,6 +3,10 @@ import { useNavigate, Link, useParams } from 'react-router-dom';
 import { jwtDecode } from "jwt-decode";
 import { API_URL } from '../../services/api';
 import { obtenerSlugDelHost } from '../../utils/dominio';
+import { useDatosNegocio } from '../../hooks/useDatosNegocio';
+import { interpretarErrorLogin, mensajeCredencialesInvalidas, useBloqueoLogin } from '../../hooks/useBloqueoLogin';
+import { LogoNegocio } from '../../components/store/LogoNegocio';
+import { AvisoBloqueoLogin } from '../../components/auth/AvisoBloqueoLogin';
 
 export const PantallaLoginCliente = ({ tiendaSlug: tiendaSlugProp }) => {
     const params = useParams();
@@ -24,6 +28,11 @@ export const PantallaLoginCliente = ({ tiendaSlug: tiendaSlugProp }) => {
     const [error, setError] = useState(null);
     const [mensajeExito, setMensajeExito] = useState(null);
 
+    const negocio = useDatosNegocio(tiendaSlug);
+    const nombreNegocio = negocio?.nombre || '';
+    const { bloqueado, segundos, bloquear } = useBloqueoLogin(email);
+    const loginBloqueado = isLogin && bloqueado;
+
     const manejarSubmit = async (e) => {
         e.preventDefault();
         setCargando(true);
@@ -32,6 +41,7 @@ export const PantallaLoginCliente = ({ tiendaSlug: tiendaSlugProp }) => {
 
         try {
             if (isLogin) {
+                if (bloqueado) return;
                 const response = await fetch(`${API_URL}/api/auth/login`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -42,6 +52,7 @@ export const PantallaLoginCliente = ({ tiendaSlug: tiendaSlugProp }) => {
                     const data = await response.json();
 
                     localStorage.setItem('token', data.token);
+                    if (data.nombreNegocio) localStorage.setItem('nombreNegocio', data.nombreNegocio);
 
                     try {
                         const tokenDecodificado = jwtDecode(data.token);
@@ -56,10 +67,15 @@ export const PantallaLoginCliente = ({ tiendaSlug: tiendaSlugProp }) => {
                         navigate('/');
                     }
 
-                } else if (response.status === 401 || response.status === 403) {
-                    setError("Email o contraseña incorrectos.");
                 } else {
-                    setError("Ocurrió un error al intentar iniciar sesión.");
+                    const fallo = await interpretarErrorLogin(response);
+                    if (fallo.tipo === 'bloqueo') {
+                        bloquear(fallo.segundos, fallo.porCuenta ? email : null);
+                    } else if (fallo.tipo === 'credenciales') {
+                        setError(mensajeCredencialesInvalidas(fallo.intentosRestantes));
+                    } else {
+                        setError("Ocurrió un error al intentar iniciar sesión.");
+                    }
                 }
 
             } else {
@@ -107,10 +123,15 @@ export const PantallaLoginCliente = ({ tiendaSlug: tiendaSlugProp }) => {
                     <div className="absolute -bottom-10 -left-10 w-32 h-32 bg-black/10 rounded-full blur-2xl"></div>
 
                     <div className="relative z-10">
-                        <div className="inline-flex items-center justify-center rounded-2xl bg-white/20 p-3 mb-4 backdrop-blur-sm shadow-inner">
-                            <span className="material-symbols-outlined text-4xl">fragrance</span>
+                        <div className="inline-flex items-center justify-center rounded-full bg-white p-1 mb-4 shadow-lg ring-4 ring-white/25">
+                            <LogoNegocio
+                                logoUrl={negocio?.logoUrl}
+                                nombre={nombreNegocio}
+                                className="size-20 rounded-full"
+                                classNameInicial="bg-primary/10 text-primary text-3xl"
+                            />
                         </div>
-                        <h1 className="text-2xl font-black tracking-widest mb-1">V-PERFUMERY</h1>
+                        <h1 className="text-2xl font-black tracking-widest mb-1 uppercase min-h-[2rem] break-words">{nombreNegocio}</h1>
                         <p className="text-primary-100 text-sm font-medium">
                             {isLogin ? 'Ingresá para ver tus pedidos' : 'Creá tu cuenta y descubrí ofertas'}
                         </p>
@@ -134,7 +155,15 @@ export const PantallaLoginCliente = ({ tiendaSlug: tiendaSlugProp }) => {
 
                 <form onSubmit={manejarSubmit} className="p-8">
 
-                    {error && (
+                    {loginBloqueado && (
+                        <AvisoBloqueoLogin segundos={segundos}>
+                            <Link to="/recuperar-password" className="inline-block mt-2 font-bold text-amber-900 underline underline-offset-2">
+                                ¿Olvidaste tu clave? Recuperala acá
+                            </Link>
+                        </AvisoBloqueoLogin>
+                    )}
+
+                    {error && !loginBloqueado && (
                         <div className="mb-6 p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl flex items-start gap-3 text-red-600 dark:text-red-400 text-sm font-medium animate-shake">
                             <span className="material-symbols-outlined shrink-0">error</span>
                             <p className="pt-0.5">{error}</p>
@@ -261,9 +290,9 @@ export const PantallaLoginCliente = ({ tiendaSlug: tiendaSlugProp }) => {
 
                     <button
                         type="submit"
-                        disabled={cargando || (!isLogin && !aceptaTerminos)}
-                        className={`w-full py-3.5 rounded-xl font-bold text-white transition-all flex items-center justify-center gap-2 shadow-lg 
-                            ${(cargando || (!isLogin && !aceptaTerminos)) ? 'bg-primary/70 cursor-not-allowed shadow-none' : 'bg-primary hover:bg-primary/90 shadow-primary/30 hover:-translate-y-0.5'}`}
+                        disabled={cargando || loginBloqueado || (!isLogin && !aceptaTerminos)}
+                        className={`w-full py-3.5 rounded-xl font-bold text-white transition-all flex items-center justify-center gap-2 shadow-lg
+                            ${(cargando || loginBloqueado || (!isLogin && !aceptaTerminos)) ?'bg-primary/70 cursor-not-allowed shadow-none' : 'bg-primary hover:bg-primary/90 shadow-primary/30 hover:-translate-y-0.5'}`}
                     >
                         {cargando ? (
                             <><span className="material-symbols-outlined animate-spin">sync</span> Procesando...</>

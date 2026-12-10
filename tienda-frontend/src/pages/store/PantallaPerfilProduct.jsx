@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useCart } from '../../context/CartContext';
 import { traerProductoPublico } from '../../services/api';
+import { CompartirProducto } from '../../components/store/CompartirProducto';
 
 const actualizarMetaTag = (attrName, attrValue, content) => {
     let tag = document.querySelector(`meta[${attrName}="${attrValue}"]`);
@@ -22,7 +23,6 @@ export const PantallaPerfilProduct = ({ tiendaSlug }) => {
     const [cargando, setCargando] = useState(true);
     const [cantidad, setCantidad] = useState(1);
     const [agregado, setAgregado] = useState(false);
-    const [linkCopiado, setLinkCopiado] = useState(false);
 
 
     useEffect(() => {
@@ -83,24 +83,6 @@ export const PantallaPerfilProduct = ({ tiendaSlug }) => {
     const precioFinal = producto.esOferta ? producto.precioOferta : producto.precio;
     const precioOriginal = producto.esOferta ? producto.precio : null;
     const descuento = producto.esOferta ? Math.round(((producto.precio - producto.precioOferta) / producto.precio) * 100) : 0;
-
-    // URL con metadatos Open Graph generados en servidor para que WhatsApp y Estados muestren foto, nombre y precio
-    // Link limpio de la tienda: Nginx detecta los bots (WhatsApp, Facebook, etc.) y les sirve
-    // la vista previa con foto/precio desde /api/productos/publico/compartir (ver deploy/nginx/lumato.conf)
-    const urlParaCompartir = `${window.location.origin}/producto/${producto.id}`;
-
-    const copiarLinkCompartir = () => {
-        navigator.clipboard.writeText(urlParaCompartir);
-        setLinkCopiado(true);
-        setTimeout(() => setLinkCopiado(false), 2500);
-    };
-
-    const compartirPorWhatsapp = () => {
-        const texto = encodeURIComponent(
-            `¡Mirá este producto! *${producto.nombre}* a *$${Number(precioFinal || 0).toLocaleString('es-AR')}*\n${urlParaCompartir}`
-        );
-        window.open(`https://wa.me/?text=${texto}`, '_blank', 'noopener,noreferrer');
-    };
 
     const manejarAgregar = () => {
         // Agregamos el producto las veces que el cliente indicó
@@ -215,27 +197,7 @@ export const PantallaPerfilProduct = ({ tiendaSlug }) => {
                             </div>
 
                             {/* COMPARTIR CON VISTA PREVIA EN WHATSAPP / ESTADOS */}
-                            <div className="mt-4 pt-4 border-t border-slate-200 dark:border-slate-700/70 flex flex-col sm:flex-row gap-2.5">
-                                <button
-                                    type="button"
-                                    onClick={compartirPorWhatsapp}
-                                    className="flex-1 h-11 rounded-xl bg-[#25D366] hover:bg-[#20ba59] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-all active:scale-[0.98]"
-                                >
-                                    <span className="material-symbols-outlined text-[19px]">share</span>
-                                    Compartir en WhatsApp
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={copiarLinkCompartir}
-                                    className="flex-1 h-11 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-primary/40 text-slate-700 dark:text-slate-200 font-bold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
-                                    title="Copia un link optimizado para que WhatsApp y Estados muestren foto, nombre y precio"
-                                >
-                                    <span className="material-symbols-outlined text-[18px] text-primary">
-                                        {linkCopiado ? 'done' : 'content_copy'}
-                                    </span>
-                                    {linkCopiado ? '¡Link copiado!' : 'Copiar link con vista previa'}
-                                </button>
-                            </div>
+                            <CompartirProducto producto={producto} precioFinal={precioFinal} />
                         </div>
                     </div>
                 </div>

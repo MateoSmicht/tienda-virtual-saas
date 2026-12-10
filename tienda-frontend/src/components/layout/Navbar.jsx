@@ -2,7 +2,10 @@ import { useState, useEffect, useRef } from 'react';
 import { Link, useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import { useCart } from '../../context/CartContext';
 import { useFavorites } from '../../context/FavoritesContext';
-import { fetchConToken, traerDatosPublicosTienda } from '../../services/api'; // <--- Importamos la función igual que en el Checkout
+import { fetchConToken } from '../../services/api';
+import { useDatosNegocio } from '../../hooks/useDatosNegocio';
+import { aplicarFavicon } from '../../utils/negocioPublico';
+import { LogoNegocio } from '../store/LogoNegocio';
 import ModalEditarPerfil from '../../pages/store/ModalEditarPerfil';
 import { obtenerSlugDelHost } from '../../utils/dominio';
 
@@ -26,25 +29,17 @@ export const Navbar = ({ tiendaSlug }) => {
     // ESTADOS Y LÓGICA DE TIENDA (IGUAL QUE CHECKOUT)
     // ==========================================
     const slugEfectivo = tiendaSlug || obtenerSlugDelHost();
-    const [nombreTienda, setNombreTienda] = useState('');
+    // Nombre y logo del negocio (mismo pedido que la pantalla de carga, sin repetirlo)
+    const datosNegocio = useDatosNegocio(slugEfectivo);
+    const nombreTienda = datosNegocio?.nombre || '';
+    const logoTienda = datosNegocio?.logoUrl || '';
 
     useEffect(() => {
-        const cargarConfiguracionTienda = async () => {
-            if (!slugEfectivo) return;
+        if (nombreTienda) document.title = `${nombreTienda} - Tienda Online`;
+        aplicarFavicon(logoTienda);
+    }, [nombreTienda, logoTienda]);
 
-            try {
-                // Usamos exactamente la misma función que ya te funciona en el Checkout
-                const info = await traerDatosPublicosTienda(slugEfectivo);
-                if (info && info.nombre) {
-                    setNombreTienda(info.nombre);
-                    document.title = `${info.nombre} - Tienda Online`;
-                }
-            } catch (err) {
-                console.error("No se pudieron cargar los datos de la tienda en la Navbar", err);
-            }
-        };
-
-        cargarConfiguracionTienda();
+    useEffect(() => {
         if (slugEfectivo) {
             sincronizarPreciosCarrito(slugEfectivo);
         }
@@ -217,6 +212,14 @@ export const Navbar = ({ tiendaSlug }) => {
                 
                 {/* NOMBRE DEL NEGOCIO DINÁMICO (Visible en mobile y desktop, adaptado) */}
                 <Link to="/" className="flex items-center gap-1.5 sm:gap-2 group shrink-0 min-w-0 max-w-[125px] xs:max-w-[145px] sm:max-w-[220px] lg:max-w-xs transition-transform active:scale-95" title={nombreTienda}>
+                    {(logoTienda || nombreTienda) && (
+                        <LogoNegocio
+                            logoUrl={logoTienda}
+                            nombre={nombreTienda}
+                            className="size-8 sm:size-10 lg:size-11 shrink-0 rounded-full ring-1 ring-slate-200 dark:ring-slate-700"
+                            classNameInicial="bg-primary/10 text-primary text-sm sm:text-base"
+                        />
+                    )}
                     <div className="flex flex-col min-w-0 leading-tight">
                         <span className="text-[11px] xs:text-xs sm:text-sm lg:text-lg font-black tracking-tight sm:tracking-wider text-slate-900 dark:text-white group-hover:text-primary transition-colors uppercase line-clamp-2 break-words" title={nombreTienda}>
                             {nombreTienda}
