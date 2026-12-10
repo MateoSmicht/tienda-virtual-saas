@@ -25,6 +25,11 @@ export const PantallaPerfilProduct = ({ tiendaSlug }) => {
     const [agregado, setAgregado] = useState(false);
 
 
+    // Al entrar a un producto arrancamos arriba de todo (si no, se hereda el scroll del catálogo)
+    useEffect(() => {
+        window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    }, [id]);
+
     useEffect(() => {
         const cargarProducto = async () => {
             try {
@@ -101,11 +106,21 @@ export const PantallaPerfilProduct = ({ tiendaSlug }) => {
     };
 
     return (
-        <div className="min-h-screen bg-background-light dark:bg-background-dark font-display pt-8 pb-20">
-            <div className="max-w-6xl mx-auto px-4 md:px-8">
+        <div className="min-h-screen bg-background-light dark:bg-background-dark font-display pt-3 md:pt-8 pb-28 md:pb-20">
+            <div className="max-w-6xl mx-auto px-3 md:px-8">
                 
                 {/* 1. MIGA DE PAN MÁS GRANDE (text-base y text-[20px]/[22px]) */}
-                <div className="flex items-center gap-2 text-base text-slate-500 mb-8 font-medium">
+                {/* Mobile: volver atrás compacto, así la imagen queda arriba */}
+                <button
+                    type="button"
+                    onClick={() => navigate(-1)}
+                    className="md:hidden mb-3 size-10 rounded-full bg-white dark:bg-slate-900 shadow-sm border border-slate-100 dark:border-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200"
+                    aria-label="Volver"
+                >
+                    <span className="material-symbols-outlined">arrow_back</span>
+                </button>
+
+                <div className="hidden md:flex items-center gap-2 text-base text-slate-500 mb-8 font-medium">
                     <Link to="/" className="hover:text-primary transition-colors flex items-center gap-1">
                         <span className="material-symbols-outlined text-[22px]">home</span> Inicio
                     </Link>
@@ -116,9 +131,9 @@ export const PantallaPerfilProduct = ({ tiendaSlug }) => {
                 </div>
 
                 {/* Contenedor Principal */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 bg-white dark:bg-slate-900 rounded-3xl p-6 md:p-12 shadow-sm border border-slate-100 dark:border-slate-800">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 md:gap-12 bg-white dark:bg-slate-900 rounded-3xl p-4 md:p-12 shadow-sm border border-slate-100 dark:border-slate-800">
                     
-                    <div className="relative aspect-square rounded-2xl overflow-hidden bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 flex items-center justify-center">
+                    <div className="relative aspect-[4/3] md:aspect-square rounded-2xl overflow-hidden bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 flex items-center justify-center">
                         {producto.esOferta && (
                             <div className="absolute top-4 left-4 z-10 bg-primary text-white font-black text-sm px-3 py-1.5 rounded-lg shadow-lg shadow-primary/30">
                                 {descuento}% OFF
@@ -127,20 +142,20 @@ export const PantallaPerfilProduct = ({ tiendaSlug }) => {
                         <img 
                             src={producto.imagenUrl || 'https://via.placeholder.com/600?text=Sin+Imagen'} 
                             alt={producto.nombre}
-                            className="w-full h-full object-cover"
+                            className="w-full h-full object-contain md:object-cover"
                         />
                     </div>
 
                     <div className="flex flex-col justify-center">
-                        <p className="text-primary font-bold tracking-widest uppercase text-sm mb-2">
+                        <p className="text-primary font-bold tracking-widest uppercase text-xs md:text-sm mb-1 md:mb-2">
                             {producto.subcategoria?.categoria?.nombre || 'Categoría General'}
                         </p>
-                        <h1 className="text-3xl md:text-4xl font-black text-slate-900 dark:text-white leading-tight mb-4">
+                        <h1 className="text-2xl md:text-4xl font-black text-slate-900 dark:text-white leading-tight mb-2 md:mb-4">
                             {producto.nombre}
                         </h1>
                         
-                        <div className="flex items-end gap-4 mb-6">
-                            <span className="text-5xl font-black text-slate-900 dark:text-white">
+                        <div className="flex items-end gap-4 mb-4 md:mb-6">
+                            <span className="text-4xl md:text-5xl font-black text-slate-900 dark:text-white">
                                 ${precioFinal.toLocaleString()}
                             </span>
                             {precioOriginal && (
@@ -150,11 +165,11 @@ export const PantallaPerfilProduct = ({ tiendaSlug }) => {
                             )}
                         </div>
 
-                        <p className="text-slate-600 dark:text-slate-400 mb-8 leading-relaxed">
+                        <p className="text-slate-600 dark:text-slate-400 mb-5 md:mb-8 leading-relaxed">
                             {producto.descripcion || "Este producto es excelente para el cuidado diario. Formulado con ingredientes de alta calidad para garantizar el mejor resultado."}
                         </p>
 
-                        <div className="bg-slate-50 dark:bg-slate-800/50 rounded-2xl p-6 mb-8 border border-slate-100 dark:border-slate-800">
+                        <div className="bg-slate-50 dark:bg-slate-800/50 rounded-2xl p-4 md:p-6 md:mb-8 border border-slate-100 dark:border-slate-800">
                             <div className="flex items-center gap-2 text-sm text-slate-500 mb-4">
                                 <span className="material-symbols-outlined text-[20px] text-teal-500">inventory_2</span>
                                 <span>Código de artículo: <strong className="text-slate-700 dark:text-slate-300">{producto.codigoBarra || producto.id}</strong></span>
