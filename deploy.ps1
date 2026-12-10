@@ -75,7 +75,9 @@ Push-Location $Root
 try {
     # ---------- 1. Git ----------
     Write-Step 'Revisando git'
-    $dirty = git status --porcelain
+    # Solo cuentan los archivos que ya están en git: uno nuevo sin agregar (ej. una imagen
+    # de trabajo) no frena el deploy
+    $dirty = git status --porcelain --untracked-files=no
     Assert-ExitCode 'git status'
     if ($dirty -and -not $AllowDirty) {
         git status --short
