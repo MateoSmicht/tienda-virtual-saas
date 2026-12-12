@@ -57,5 +57,10 @@ public class Negocio {
 
     private String telefonoWhatsapp; // Para que el cliente envíe el comprobante directo
 
+    // ID de medición de Google Analytics 4 del propio local (ej: "G-ABC123XYZ"). Opcional:
+    // si está cargado, las visitas de su tienda también se envían a su cuenta de Analytics.
+    @Column(length = 20)
+    private String googleAnalyticsId;
+
 
 }

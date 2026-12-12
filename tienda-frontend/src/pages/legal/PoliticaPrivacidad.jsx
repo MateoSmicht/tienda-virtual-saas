@@ -102,6 +102,10 @@ export const PoliticaPrivacidad = () => {
           Al utilizar nuestra plataforma, aceptás el uso de estas cookies. Podés configurar tu
           navegador para rechazarlas, aunque esto podría afectar algunas funcionalidades del
           sitio.
+          <br /><br />
+          También usamos Google Analytics, que guarda cookies propias para contar visitas y saber
+          qué páginas y productos se miran, de forma estadística y sin identificarte por tu nombre.
+          Podés evitarlo con el complemento de inhabilitación de Google Analytics para tu navegador.
         </p>
       ),
     },

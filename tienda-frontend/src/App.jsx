@@ -41,6 +41,7 @@ import { PoliticaPrivacidad } from './pages/legal/PoliticaPrivacidad';
 import { TerminosCondiciones } from './pages/legal/TerminosCondiciones';
 import { obtenerSlugDelHost } from './utils/dominio';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { SeguimientoAnalytics } from './components/SeguimientoAnalytics';
 
 // Si una pantalla falla, muestra un aviso en vez de dejar todo en blanco.
 // Al cambiar de ruta se vuelve a intentar.
@@ -149,6 +150,7 @@ function App() {
       <BrowserRouter>
         <FavoritesProvider>
         <CartProvider>
+          <SeguimientoAnalytics tiendaSlug={subdominio} />
           <PantallaSegura>
           <Routes>
             {/* Pasamos el subdominio como prop para que hagan los fetch */}

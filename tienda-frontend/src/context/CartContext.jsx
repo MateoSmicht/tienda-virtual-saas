@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { traerProductoPublico } from '../services/api';
+import { registrarEvento } from '../utils/analytics';
 
 const CartContext = createContext();
 
@@ -101,6 +102,12 @@ export const CartProvider = ({ children }) => {
 
     // Agregar un producto (o sumar 1 si ya existe)
     const agregarAlCarrito = (producto) => {
+        const precioUnitario = producto.esOferta ? producto.precioOferta : producto.precio;
+        registrarEvento('add_to_cart', {
+            currency: 'ARS',
+            value: Number(precioUnitario) || 0,
+            items: [{ item_id: String(producto.id), item_name: producto.nombre, price: Number(precioUnitario) || 0, quantity: 1 }],
+        });
         setCarrito((prev) => {
             const productoExistente = prev.find((item) => item.id === producto.id);
             if (productoExistente) {

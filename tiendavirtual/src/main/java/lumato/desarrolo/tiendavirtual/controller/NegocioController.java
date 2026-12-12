@@ -22,6 +22,10 @@ public class NegocioController {
 
                     boolean mpHabilitado = (negocio.getMpAccessToken() != null && !negocio.getMpAccessToken().trim().isEmpty());
 
+                    // Solo se publica si tiene formato de ID de GA4, para no inyectar cualquier cosa en la página
+                    String gaId = negocio.getGoogleAnalyticsId() != null ? negocio.getGoogleAnalyticsId().trim().toUpperCase() : "";
+                    if (!gaId.matches("G-[A-Z0-9]{4,15}")) gaId = "";
+
                     return ResponseEntity.ok(java.util.Map.of(
                             "nombre", negocio.getNombre(),
                             "cbu", negocio.getCbu() != null ? negocio.getCbu() : "",
@@ -31,7 +35,8 @@ public class NegocioController {
                             "whatsapp", negocio.getTelefonoWhatsapp() != null ? negocio.getTelefonoWhatsapp() : "",
                             "mercadoPagoHabilitado", mpHabilitado,
                             // Ruta del logo servido por el propio sitio (ej: /logos/smisan.jpg) o URL completa
-                            "logoUrl", negocio.getLogoUrl() != null ? negocio.getLogoUrl() : ""
+                            "logoUrl", negocio.getLogoUrl() != null ? negocio.getLogoUrl() : "",
+                            "googleAnalyticsId", gaId
                     ));
                 })
                 .orElse(ResponseEntity.notFound().build());
