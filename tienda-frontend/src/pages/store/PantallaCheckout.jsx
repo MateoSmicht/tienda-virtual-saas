@@ -5,6 +5,9 @@ import { useCart } from '../../context/CartContext';
 import { fetchConToken, traerDatosPublicosTienda } from '../../services/api';
 import { jwtDecode } from "jwt-decode";
 
+// Elecciones del checkout guardadas mientras el cliente crea su cuenta
+const CLAVE_BORRADOR = 'checkout_borrador';
+
 // RECIBIMOS EL TIENDASLUG
 export const PantallaCheckout = ({ tiendaSlug }) => {
     const {
@@ -18,9 +21,20 @@ export const PantallaCheckout = ({ tiendaSlug }) => {
         limpiarNotificacionesPrecio
     } = useCart();
     
-    const [metodoPago, setMetodoPago] = useState('TRANSFERENCIA'); //MERCADO_PAGO, TRANSFERENCIA, EFECTIVO
-    const [permiteReemplazo, setPermiteReemplazo] = useState(false);
-    const [notasAdicionales, setNotasAdicionales] = useState('');
+    // Si el cliente fue a crear su cuenta en el medio de la compra, recuperamos lo que había elegido
+    const [borrador] = useState(() => {
+        try {
+            const guardado = JSON.parse(sessionStorage.getItem(CLAVE_BORRADOR) || 'null');
+            sessionStorage.removeItem(CLAVE_BORRADOR);
+            return guardado || {};
+        } catch {
+            return {};
+        }
+    });
+    const [metodoPago, setMetodoPago] = useState(borrador.metodoPago || 'TRANSFERENCIA'); //MERCADO_PAGO, TRANSFERENCIA, EFECTIVO
+    const [permiteReemplazo, setPermiteReemplazo] = useState(Boolean(borrador.permiteReemplazo));
+    const [notasAdicionales, setNotasAdicionales] = useState(borrador.notasAdicionales || '');
+    const tieneSesion = Boolean(localStorage.getItem('token'));
     const [procesando, setProcesando] = useState(false);
     const [pedidoTransferenciaExito, setPedidoTransferenciaExito] = useState(null);
     const [copiadoCampo, setCopiadoCampo] = useState(null);
@@ -79,7 +93,13 @@ export const PantallaCheckout = ({ tiendaSlug }) => {
         const token = localStorage.getItem('token');
 
         if (!token) {
-            navigate('/login');
+            // Primera compra: crea su cuenta una sola vez y vuelve acá con el carrito intacto
+            try {
+                sessionStorage.setItem(CLAVE_BORRADOR, JSON.stringify({ metodoPago, permiteReemplazo, notasAdicionales }));
+            } catch {
+                // sin sessionStorage solo se pierden las notas: no es grave
+            }
+            navigate('/login?volver=/checkout&registro=1');
             return;
         }
 
@@ -427,6 +447,20 @@ export const PantallaCheckout = ({ tiendaSlug }) => {
                         </section>
 
                         <div className="mt-8">
+                            {!tieneSesion && carrito.length > 0 && (
+                                <div className="mb-4 rounded-xl border border-primary/20 bg-primary/5 p-4 text-sm text-slate-600 dark:text-slate-300">
+                                    <p className="flex items-center gap-2 font-bold text-slate-900 dark:text-white">
+                                        <span className="material-symbols-outlined text-primary text-[20px]">person_add</span>
+                                        ¿Es tu primera compra?
+                                    </p>
+                                    <p className="mt-1">
+                                        Creá tu cuenta en un solo paso para recibir el seguimiento de tu pedido. Tu carrito queda guardado y volvés acá para confirmar.
+                                    </p>
+                                    <Link to="/login?volver=/checkout" className="mt-2 inline-block font-bold text-primary hover:underline">
+                                        Ya tengo cuenta, ingresar
+                                    </Link>
+                                </div>
+                            )}
                             <button
                                 onClick={manejarCompra}
                                 disabled={procesando || carrito.length === 0}
@@ -434,8 +468,10 @@ export const PantallaCheckout = ({ tiendaSlug }) => {
                             >
                                 {procesando ? (
                                     <><span className="material-symbols-outlined animate-spin">sync</span> Procesando...</>
-                                ) : (
+                                ) : tieneSesion ? (
                                     <><span className="material-symbols-outlined">lock</span> Pagar de forma segura</>
+                                ) : (
+                                    <><span className="material-symbols-outlined">person_add</span> Crear cuenta y continuar</>
                                 )}
                             </button>
                               {metodoPago === 'MERCADO_PAGO' && (

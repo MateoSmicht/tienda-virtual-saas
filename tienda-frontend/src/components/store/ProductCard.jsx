@@ -77,9 +77,11 @@ export const ProductCard = ({ product }) => {
             </Link>
 
             <div className="flex flex-1 flex-col p-2.5 sm:p-3">
-                <p className="text-[9px] font-semibold uppercase tracking-wide text-slate-400 truncate sm:text-[10px]">
-                    {product.subcategoria?.categoria?.nombre || "General"}
-                </p>
+                {product.subcategoria?.categoria?.nombre && (
+                    <p className="text-[9px] font-semibold uppercase tracking-wide text-slate-400 truncate sm:text-[10px]">
+                        {product.subcategoria.categoria.nombre}
+                    </p>
+                )}
                 
                 {/* 2. TÍTULO DEL PRODUCTO (CLICKEABLE) */}
                 <Link to={`/producto/${product.id}`}>

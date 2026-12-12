@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useNavigate, Link, useParams } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { useNavigate, Link, useParams, useSearchParams } from 'react-router-dom';
 import { jwtDecode } from "jwt-decode";
 import { API_URL } from '../../services/api';
 import { obtenerSlugDelHost } from '../../utils/dominio';
@@ -16,7 +16,14 @@ export const PantallaLoginCliente = ({ tiendaSlug: tiendaSlugProp }) => {
     const tiendaSlug = tiendaSlugProp || params.tiendaSlug || obtenerSlugDelHost();
 
 
-    const [isLogin, setIsLogin] = useState(true);
+    // ?volver=/checkout: después de entrar o registrarse vuelve a esa pantalla (solo rutas internas).
+    // ?registro=1: abre directo en "Registrarse" (primera compra).
+    const [searchParams] = useSearchParams();
+    const volverParam = searchParams.get('volver') || '';
+    const destino = volverParam.startsWith('/') && !volverParam.startsWith('//') ? volverParam : '';
+    const vieneDeCompra = destino === '/checkout';
+
+    const [isLogin, setIsLogin] = useState(searchParams.get('registro') !== '1');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [nombre, setNombre] = useState('');
@@ -27,6 +34,9 @@ export const PantallaLoginCliente = ({ tiendaSlug: tiendaSlugProp }) => {
     const [cargando, setCargando] = useState(false);
     const [error, setError] = useState(null);
     const [mensajeExito, setMensajeExito] = useState(null);
+
+    // Si venía bajando por la tienda, el formulario igual abre desde arriba
+    useEffect(() => { window.scrollTo(0, 0); }, []);
 
     const negocio = useDatosNegocio(tiendaSlug);
     const nombreNegocio = negocio?.nombre || '';
@@ -39,34 +49,39 @@ export const PantallaLoginCliente = ({ tiendaSlug: tiendaSlugProp }) => {
         setError(null);
         setMensajeExito(null);
 
+        const pedirLogin = () => fetch(`${API_URL}/api/auth/login`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, password })
+        });
+
+        const entrar = async (response) => {
+            const data = await response.json();
+
+            localStorage.setItem('token', data.token);
+            if (data.nombreNegocio) localStorage.setItem('nombreNegocio', data.nombreNegocio);
+
+            try {
+                const tokenDecodificado = jwtDecode(data.token);
+                const rol = tokenDecodificado.rol || tokenDecodificado.role;
+
+                if (rol === 'ADMIN') {
+                    navigate('/dashboard');
+                } else {
+                    navigate(destino || '/', { replace: true });
+                }
+            } catch (e) {
+                navigate(destino || '/', { replace: true });
+            }
+        };
+
         try {
             if (isLogin) {
                 if (bloqueado) return;
-                const response = await fetch(`${API_URL}/api/auth/login`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ email, password })
-                });
+                const response = await pedirLogin();
 
                 if (response.ok) {
-                    const data = await response.json();
-
-                    localStorage.setItem('token', data.token);
-                    if (data.nombreNegocio) localStorage.setItem('nombreNegocio', data.nombreNegocio);
-
-                    try {
-                        const tokenDecodificado = jwtDecode(data.token);
-                        const rol = tokenDecodificado.rol || tokenDecodificado.role;
-
-                        if (rol === 'ADMIN') {
-                            navigate('/dashboard');
-                        } else {
-                            navigate('/');
-                        }
-                    } catch (e) {
-                        navigate('/');
-                    }
-
+                    await entrar(response);
                 } else {
                     const fallo = await interpretarErrorLogin(response);
                     if (fallo.tipo === 'bloqueo') {
@@ -87,9 +102,15 @@ export const PantallaLoginCliente = ({ tiendaSlug: tiendaSlugProp }) => {
                 });
 
                 if (response.ok) {
-                    setIsLogin(true);
-                    setMensajeExito("¡Cuenta creada con éxito! Ya podés iniciar sesión.");
-                    setPassword('');
+                    // Entramos solos con los mismos datos: no le pedimos que los escriba de nuevo
+                    const respuestaLogin = await pedirLogin().catch(() => null);
+                    if (respuestaLogin?.ok) {
+                        await entrar(respuestaLogin);
+                    } else {
+                        setIsLogin(true);
+                        setMensajeExito("¡Cuenta creada con éxito! Ya podés iniciar sesión.");
+                        setPassword('');
+                    }
                 } else {
                     const errorMsg = await response.text();
                     let mensaje = errorMsg;
@@ -112,7 +133,7 @@ export const PantallaLoginCliente = ({ tiendaSlug: tiendaSlugProp }) => {
     return (
         <div className="min-h-screen flex items-center justify-center bg-background-light dark:bg-background-dark p-4 font-display">
 
-            <Link to="/" className="fixed top-6 left-6 flex items-center gap-2 text-slate-500 hover:text-primary dark:hover:text-white font-bold transition-colors bg-white/50 dark:bg-slate-800/50 backdrop-blur-md px-4 py-2 rounded-full shadow-sm z-50">
+            <Link to={destino || '/'} className="fixed top-6 left-6 flex items-center gap-2 text-slate-500 hover:text-primary dark:hover:text-white font-bold transition-colors bg-white/50 dark:bg-slate-800/50 backdrop-blur-md px-4 py-2 rounded-full shadow-sm z-50">
                 <span className="material-symbols-outlined">arrow_back</span> Volver
             </Link>
 
@@ -133,7 +154,9 @@ export const PantallaLoginCliente = ({ tiendaSlug: tiendaSlugProp }) => {
                         </div>
                         <h1 className="text-2xl font-black tracking-widest mb-1 uppercase min-h-[2rem] break-words">{nombreNegocio}</h1>
                         <p className="text-primary-100 text-sm font-medium">
-                            {isLogin ? 'Ingresá para ver tus pedidos' : 'Creá tu cuenta y descubrí ofertas'}
+                            {vieneDeCompra
+                                ? (isLogin ? 'Ingresá para terminar tu compra' : 'Creá tu cuenta para terminar tu compra. Es una sola vez.')
+                                : (isLogin ? 'Ingresá para ver tus pedidos' : 'Creá tu cuenta y descubrí ofertas')}
                         </p>
                     </div>
                 </div>

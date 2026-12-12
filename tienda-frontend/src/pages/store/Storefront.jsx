@@ -238,7 +238,7 @@ export const Storefront = ({ tiendaSlug }) => {
                 />
             )}
 
-            <div className="mb-6 flex flex-col gap-4" id="seccion-catalogo">
+            <div className="mb-4 sm:mb-6 flex flex-col gap-3 sm:gap-4" id="seccion-catalogo">
                 {/* Header de sección */}
                 <div className="flex items-center justify-between">
                     <h3 className="text-lg font-black text-slate-800 dark:text-white sm:text-2xl">
@@ -268,7 +268,7 @@ export const Storefront = ({ tiendaSlug }) => {
                             {puedeScrollIzq && (
                                 <button
                                     onClick={() => scrollCategorias('izq')}
-                                    className="absolute left-0 top-1/2 -translate-y-1/2 z-10 flex items-center justify-center h-8 w-8 lg:h-9 lg:w-9 rounded-full bg-white/90 dark:bg-slate-800/90 backdrop-blur-sm shadow-lg border border-slate-200/50 dark:border-slate-700/50 text-slate-600 dark:text-slate-300 lg:opacity-0 lg:group-hover/cats:opacity-100 transition-opacity duration-200 hover:bg-white dark:hover:bg-slate-700 active:scale-95 lg:hover:scale-110"
+                                    className="absolute left-0 top-1/2 -translate-y-1/2 z-10 hidden sm:flex items-center justify-center h-8 w-8 lg:h-9 lg:w-9 rounded-full bg-white/90 dark:bg-slate-800/90 backdrop-blur-sm shadow-lg border border-slate-200/50 dark:border-slate-700/50 text-slate-600 dark:text-slate-300 lg:opacity-0 lg:group-hover/cats:opacity-100 transition-opacity duration-200 hover:bg-white dark:hover:bg-slate-700 active:scale-95 lg:hover:scale-110"
                                 >
                                     <span className="material-symbols-outlined text-[18px] lg:text-[20px]">chevron_left</span>
                                 </button>
@@ -277,7 +277,7 @@ export const Storefront = ({ tiendaSlug }) => {
                             {/* Contenedor scrollable */}
                             <div 
                                 ref={categoriasScrollRef} 
-                                className="flex gap-2.5 pb-1 overflow-x-auto scrollbar-hide touch-scroll px-1"
+                                className="flex gap-1.5 sm:gap-2.5 pb-1 overflow-x-auto scrollbar-hide touch-scroll px-1"
                             >
                                 {categorias.length > 0 && categorias.map(cat => (
                                     <CategoriaCard 
@@ -293,7 +293,7 @@ export const Storefront = ({ tiendaSlug }) => {
                             {puedeScrollDer && (
                                 <button
                                     onClick={() => scrollCategorias('der')}
-                                    className="absolute right-0 top-1/2 -translate-y-1/2 z-10 flex items-center justify-center h-8 w-8 lg:h-9 lg:w-9 rounded-full bg-white/90 dark:bg-slate-800/90 backdrop-blur-sm shadow-lg border border-slate-200/50 dark:border-slate-700/50 text-slate-600 dark:text-slate-300 lg:opacity-0 lg:group-hover/cats:opacity-100 transition-opacity duration-200 hover:bg-white dark:hover:bg-slate-700 active:scale-95 lg:hover:scale-110"
+                                    className="absolute right-0 top-1/2 -translate-y-1/2 z-10 hidden sm:flex items-center justify-center h-8 w-8 lg:h-9 lg:w-9 rounded-full bg-white/90 dark:bg-slate-800/90 backdrop-blur-sm shadow-lg border border-slate-200/50 dark:border-slate-700/50 text-slate-600 dark:text-slate-300 lg:opacity-0 lg:group-hover/cats:opacity-100 transition-opacity duration-200 hover:bg-white dark:hover:bg-slate-700 active:scale-95 lg:hover:scale-110"
                                 >
                                     <span className="material-symbols-outlined text-[20px]">chevron_right</span>
                                 </button>
