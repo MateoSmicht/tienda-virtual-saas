@@ -12,6 +12,25 @@ const OPCIONES_CADUCIDAD = [
   { value: 'personalizado', label: 'Fecha y hora personalizada...' },
 ];
 
+// Mismo cálculo que el backend (ProductoServiceImp.aplicarOferta): redondeo a 2 decimales
+const redondear = (n) => Math.round(n * 100) / 100;
+const formatoPesos = (n) => `$${Number(n || 0).toFixed(2)}`;
+
+// Las fechas llegan en UTC sin zona: les agregamos la "Z" para interpretarlas bien
+const fechaUtc = (fechaStr) => {
+  if (!fechaStr) return null;
+  const iso = /(Z|[+-]\d{2}:\d{2})$/.test(fechaStr) ? fechaStr : `${fechaStr}Z`;
+  const fecha = new Date(iso);
+  return isNaN(fecha.getTime()) ? null : fecha;
+};
+
+// Oferta vigente = tiene precio de oferta y no venció
+const tieneOfertaVigente = (prod, ahora) => {
+  if (!(prod.precioOferta > 0)) return false;
+  const fin = fechaUtc(prod.fechaFinOferta);
+  return !fin || fin.getTime() > ahora;
+};
+
 const SelectorCaducidad = ({ tiempo, setTiempo, fecha, setFecha }) => (
   <div className="space-y-2 pt-1 border-t border-slate-100 dark:border-slate-800">
     <label className="text-xs font-bold text-slate-500 uppercase tracking-widest flex items-center gap-1.5">
@@ -42,6 +61,95 @@ const SelectorCaducidad = ({ tiempo, setTiempo, fecha, setFecha }) => (
     )}
   </div>
 );
+
+// Se muestra al aplicar si hay productos con oferta vigente o que quedarían bajo el costo
+const ModalRevisionOferta = ({ revision, procesando, onCerrar, quedaBajoCosto }) => {
+  const { conOferta, bajoCosto, idsSinOferta, total, aplicar, aplicarATodos } = revision;
+  const ejecutar = (accion) => { onCerrar(); accion(); };
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-fade-in">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-lg shadow-2xl border border-slate-200 dark:border-slate-800 max-h-[90vh] flex flex-col">
+        <div className="p-5 border-b border-slate-100 dark:border-slate-800">
+          <h3 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <span className="material-symbols-outlined text-amber-500">fact_check</span>
+            Revisá antes de aplicar
+          </h3>
+          <p className="text-sm text-slate-500 mt-1">La oferta afecta a {total} producto(s).</p>
+        </div>
+
+        <div className="p-5 space-y-5 overflow-y-auto">
+          {conOferta.length > 0 && (
+            <div>
+              <p className="text-sm font-bold text-amber-700 dark:text-amber-400 mb-2">
+                {conOferta.length} producto(s) ya tienen una oferta vigente:
+              </p>
+              <ul className="divide-y divide-slate-100 dark:divide-slate-800 rounded-xl border border-slate-200 dark:border-slate-800 max-h-48 overflow-y-auto">
+                {conOferta.map(({ prod, nuevo }) => (
+                  <li key={prod.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                    <span className="truncate text-slate-700 dark:text-slate-300">{prod.nombre}</span>
+                    <span className="shrink-0 text-xs font-bold">
+                      <span className="text-amber-500">{formatoPesos(prod.precioOferta)}</span>
+                      <span className="text-slate-400"> → </span>
+                      <span className={quedaBajoCosto(prod, nuevo) ? 'text-red-600' : 'text-blue-600'}>{formatoPesos(nuevo)}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {bajoCosto.length > 0 && (
+            <div>
+              <p className="text-sm font-bold text-red-600 mb-2 flex items-center gap-1.5">
+                <span className="material-symbols-outlined text-[18px]">warning</span>
+                {bajoCosto.length} producto(s) quedarían por debajo del costo:
+              </p>
+              <ul className="divide-y divide-red-100 dark:divide-red-900/40 rounded-xl border border-red-200 dark:border-red-900 bg-red-50/50 dark:bg-red-950/20 max-h-48 overflow-y-auto">
+                {bajoCosto.map(({ prod, nuevo }) => (
+                  <li key={prod.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                    <span className="truncate text-slate-700 dark:text-slate-300">{prod.nombre}</span>
+                    <span className="shrink-0 text-xs font-bold text-red-600">{formatoPesos(nuevo)} <span className="font-medium text-slate-500">(costo {formatoPesos(prod.ppp)})</span></span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+
+        <div className="p-5 border-t border-slate-100 dark:border-slate-800 flex flex-col gap-2">
+          <button
+            type="button"
+            disabled={procesando}
+            onClick={() => ejecutar(aplicarATodos)}
+            className="w-full py-3 rounded-xl font-bold text-white bg-teal-600 hover:bg-teal-700 transition-colors disabled:opacity-50"
+          >
+            {conOferta.length > 0 ? `Reemplazar y aplicar a los ${total}` : 'Aplicar igual'}
+          </button>
+          {conOferta.length > 0 && (
+            <button
+              type="button"
+              disabled={procesando || idsSinOferta.length === 0}
+              onClick={() => ejecutar(() => aplicar(idsSinOferta))}
+              className="w-full py-3 rounded-xl font-bold text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 transition-colors disabled:opacity-50 dark:bg-teal-950/30 dark:border-teal-900 dark:text-teal-300"
+            >
+              {idsSinOferta.length > 0
+                ? `Solo a los ${idsSinOferta.length} que no tienen oferta`
+                : 'Todos tienen oferta vigente'}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onCerrar}
+            className="w-full py-2.5 rounded-xl font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
+          >
+            Cancelar
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 const PantallaOfertas = () => {
   const [productos, setProductos] = useState([]);
@@ -74,6 +182,9 @@ const PantallaOfertas = () => {
 
   // Estado de procesamiento
   const [procesandoAccion, setProcesandoAccion] = useState(false);
+
+  // Revisión antes de aplicar (ofertas vigentes que se reemplazarían / precios bajo costo)
+  const [revision, setRevision] = useState(null);
 
   const cargarDatos = () => {
     Promise.all([
@@ -120,6 +231,56 @@ const PantallaOfertas = () => {
     if (seleccionados.length > 1 && tipoDescuento === 'fijo') setTipoDescuento('porcentaje');
   }, [seleccionados, tipoDescuento]);
 
+  // ==========================================
+  // VISTA PREVIA DEL DESCUENTO (antes de confirmar)
+  // ==========================================
+  const valorManual = parseFloat(valorDescuento);
+  const valorCategoria = parseFloat(porcentajeCategoria);
+  const idsAfectados = modoDescuento === 'manual'
+    ? seleccionados
+    : (categoriaSeleccionada
+        ? productos.filter(p => String(p.subcategoria?.categoria?.id) === String(categoriaSeleccionada)).map(p => p.id)
+        : []);
+  const setAfectados = new Set(idsAfectados);
+
+  // Precio que quedaría con el descuento cargado, o null si no hay vista previa para ese producto
+  const precioConDescuento = (prod) => {
+    if (!setAfectados.has(prod.id) || prod.precio == null) return null;
+    if (modoDescuento === 'manual') {
+      if (!(valorManual > 0)) return null;
+      if (tipoDescuento === 'fijo') return valorManual;
+      return redondear(prod.precio - prod.precio * (valorManual / 100));
+    }
+    if (!(valorCategoria > 0)) return null;
+    return redondear(prod.precio - prod.precio * (valorCategoria / 100));
+  };
+  const quedaBajoCosto = (prod, precio) => prod.ppp > 0 && precio != null && precio < prod.ppp;
+
+  const productosAfectados = productos.filter(p => setAfectados.has(p.id));
+  const conVistaPrevia = productosAfectados
+    .map(prod => ({ prod, nuevo: precioConDescuento(prod) }))
+    .filter(x => x.nuevo != null);
+  const vistaBajoCosto = conVistaPrevia.filter(x => quedaBajoCosto(x.prod, x.nuevo));
+  const vistaConOferta = productosAfectados.filter(p => tieneOfertaVigente(p, ahoraTick));
+
+  // Antes de aplicar: si hay ofertas vigentes o precios bajo costo, se muestra la revisión.
+  // aplicar(ids) recibe los productos a los que efectivamente se les aplica.
+  const revisarAntesDeAplicar = (aplicar, aplicarATodos) => {
+    if (vistaConOferta.length === 0 && vistaBajoCosto.length === 0) {
+      aplicarATodos();
+      return;
+    }
+    const idsConOferta = new Set(vistaConOferta.map(p => p.id));
+    setRevision({
+      conOferta: vistaConOferta.map(prod => ({ prod, nuevo: precioConDescuento(prod) })),
+      bajoCosto: vistaBajoCosto,
+      idsSinOferta: idsAfectados.filter(id => !idsConOferta.has(id)),
+      total: idsAfectados.length,
+      aplicar,
+      aplicarATodos,
+    });
+  };
+
   // Calcula la fecha ISO en UTC (con 'Z') según la opción seleccionada
   const calcularFechaFin = (tipo, personalizada) => {
     if (tipo === 'sin_limite') return null;
@@ -131,11 +292,15 @@ const PantallaOfertas = () => {
     return new Date(Date.now() + opcion.horas * 60 * 60 * 1000).toISOString();
   };
 
-  const aplicarOfertasManual = async (e) => {
+  const aplicarOfertasManual = (e) => {
     e.preventDefault();
     if (seleccionados.length === 0) return alert("Seleccioná al menos un producto.");
     if (!valorDescuento || valorDescuento <= 0) return alert("Ingresá un valor de descuento válido.");
+    revisarAntesDeAplicar(ejecutarOfertaManual, () => ejecutarOfertaManual(seleccionados));
+  };
 
+  const ejecutarOfertaManual = async (ids) => {
+    if (ids.length === 0) return;
     const fechaFinOferta = calcularFechaFin(tiempoCaducidad, fechaPersonalizada);
 
     const ofertaDTO = {
@@ -146,14 +311,14 @@ const PantallaOfertas = () => {
 
     setProcesandoAccion(true);
     try {
-      const peticiones = seleccionados.map(id => 
+      const peticiones = ids.map(id => 
         fetchConToken(`/productos/${id}/oferta`, {
           method: 'PUT', 
           body: JSON.stringify(ofertaDTO)
         })
       );
       await Promise.all(peticiones);
-      alert(`¡Oferta aplicada con éxito a ${seleccionados.length} producto(s)!`);
+      alert(`¡Oferta aplicada con éxito a ${ids.length} producto(s)!`);
       setSeleccionados([]); 
       setValorDescuento(''); 
       setTiempoCaducidad('sin_limite');
@@ -167,18 +332,51 @@ const PantallaOfertas = () => {
     }
   };
 
-  const aplicarOfertaCategoria = async (e) => {
+  const aplicarOfertaCategoria = (e) => {
     e.preventDefault();
     if (!categoriaSeleccionada) return alert("Seleccioná una categoría.");
     if (!porcentajeCategoria || porcentajeCategoria <= 0) return alert("Ingresá un porcentaje válido.");
 
+    if (vistaConOferta.length > 0 || vistaBajoCosto.length > 0) {
+      // "Solo a los que no tienen oferta" se aplica producto por producto con el mismo porcentaje
+      revisarAntesDeAplicar(ejecutarOfertaCategoriaPorIds, () => ejecutarOfertaCategoria(false));
+    } else {
+      ejecutarOfertaCategoria(true);
+    }
+  };
+
+  const ejecutarOfertaCategoriaPorIds = async (ids) => {
+    if (ids.length === 0) return;
+    const ofertaDTO = {
+      porcentaje: parseFloat(porcentajeCategoria),
+      precioFijo: null,
+      fechaFinOferta: calcularFechaFin(tiempoCaducidadCategoria, fechaPersonalizadaCategoria)
+    };
+    setProcesandoAccion(true);
+    try {
+      await Promise.all(ids.map(id => fetchConToken(`/productos/${id}/oferta`, { method: 'PUT', body: JSON.stringify(ofertaDTO) })));
+      alert(`¡Oferta aplicada a ${ids.length} producto(s) de la categoría!`);
+      setCategoriaSeleccionada('');
+      setPorcentajeCategoria('');
+      setTiempoCaducidadCategoria('sin_limite');
+      setFechaPersonalizadaCategoria('');
+      cargarDatos();
+    } catch (error) {
+      console.error("Error aplicando oferta a la categoría:", error);
+      alert("Hubo un error al procesar las ofertas.");
+    } finally {
+      setProcesandoAccion(false);
+    }
+  };
+
+  const ejecutarOfertaCategoria = async (pedirConfirmacion) => {
     const fechaFinOferta = calcularFechaFin(tiempoCaducidadCategoria, fechaPersonalizadaCategoria);
 
     const textoCaducidad = tiempoCaducidadCategoria === 'sin_limite' 
       ? 'sin fecha límite' 
       : `hasta ${fechaFinOferta ? new Date(fechaFinOferta).toLocaleString() : 'la fecha elegida'}`;
 
-    if (window.confirm(`¿Seguro que querés aplicar un ${porcentajeCategoria}% de descuento a toda esta categoría (${textoCaducidad})?`)) {
+    if (!pedirConfirmacion || window.confirm(`¿Seguro que querés aplicar un ${porcentajeCategoria}% de descuento a toda esta categoría (${textoCaducidad})?`)) {
       setProcesandoAccion(true);
       const ofertaDTO = { 
         porcentaje: parseFloat(porcentajeCategoria), 
@@ -302,8 +500,57 @@ const PantallaOfertas = () => {
     return { texto: `Vence en ${diffMinTotal} min`, expiro: false };
   };
 
+  // Resumen de la vista previa en el panel (se ve antes de confirmar)
+  const ResumenVistaPrevia = () => {
+    if (conVistaPrevia.length === 0) return null;
+    const unico = conVistaPrevia.length === 1 ? conVistaPrevia[0] : null;
+    return (
+      <div className="space-y-2 animate-fade-in">
+        {unico ? (
+          <div className={`p-3 rounded-xl border ${quedaBajoCosto(unico.prod, unico.nuevo) ? 'bg-red-50 border-red-200 dark:bg-red-950/30 dark:border-red-900' : 'bg-blue-50 border-blue-200 dark:bg-blue-950/30 dark:border-blue-900'}`}>
+            <p className="text-[11px] font-bold uppercase tracking-widest text-slate-500">Queda así</p>
+            <p className="mt-1 flex items-baseline gap-2">
+              <span className="text-sm text-slate-400 line-through">{formatoPesos(unico.prod.precio)}</span>
+              <span className={`text-2xl font-black ${quedaBajoCosto(unico.prod, unico.nuevo) ? 'text-red-600' : 'text-blue-600'}`}>{formatoPesos(unico.nuevo)}</span>
+            </p>
+            {unico.prod.ppp > 0 && (
+              <p className={`text-xs font-semibold mt-1 ${quedaBajoCosto(unico.prod, unico.nuevo) ? 'text-red-600' : 'text-slate-500'}`}>
+                Costo: {formatoPesos(unico.prod.ppp)}{quedaBajoCosto(unico.prod, unico.nuevo) ? ' · ¡Queda por debajo del costo!' : ''}
+              </p>
+            )}
+          </div>
+        ) : (
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900 rounded-xl p-3">
+            <span className="material-symbols-outlined text-[16px]">visibility</span>
+            En azul ves cómo queda cada precio en la tabla. Todavía no se aplicó.
+          </p>
+        )}
+        {vistaBajoCosto.length > 0 && !unico && (
+          <p className="flex items-start gap-1.5 text-xs font-semibold text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 rounded-xl p-3">
+            <span className="material-symbols-outlined text-[16px]">warning</span>
+            {vistaBajoCosto.length} producto(s) quedarían por debajo del costo (en rojo).
+          </p>
+        )}
+        {vistaConOferta.length > 0 && (
+          <p className="flex items-start gap-1.5 text-xs font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 rounded-xl p-3">
+            <span className="material-symbols-outlined text-[16px]">sell</span>
+            {vistaConOferta.length} producto(s) ya tienen una oferta vigente. Al aplicar te pregunto qué hacer con ellos.
+          </p>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div className="p-4 md:p-8 max-w-7xl mx-auto w-full font-sans">
+      {revision && (
+        <ModalRevisionOferta
+          revision={revision}
+          procesando={procesandoAccion}
+          onCerrar={() => setRevision(null)}
+          quedaBajoCosto={quedaBajoCosto}
+        />
+      )}
       
       {/* CABECERA CON CONTADOR Y ACCIÓN MASIVA */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
@@ -418,6 +665,8 @@ const PantallaOfertas = () => {
                     </div>
                   </div>
 
+                  <ResumenVistaPrevia />
+
                   {/* CADUCIDAD / TIEMPO LÍMITE */}
                   <SelectorCaducidad
                     tiempo={tiempoCaducidad}
@@ -492,6 +741,8 @@ const PantallaOfertas = () => {
                     />
                   </div>
                 </div>
+
+                <ResumenVistaPrevia />
 
                 {/* CADUCIDAD EN CATEGORÍA */}
                 <SelectorCaducidad
@@ -600,6 +851,8 @@ const PantallaOfertas = () => {
                       const estaSeleccionado = seleccionados.includes(prod.id);
                       const estaEnOferta = prod.precioOferta != null && prod.precioOferta > 0;
                       const caducidad = estaEnOferta ? formatearCaducidad(prod.fechaFinOferta) : null;
+                      const precioVista = precioConDescuento(prod);
+                      const vistaBajoCostoFila = quedaBajoCosto(prod, precioVista);
 
                       return (
                         <tr key={prod.id} className={`transition-colors group ${estaSeleccionado ? 'bg-teal-50 dark:bg-teal-900/10' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}>
@@ -630,6 +883,23 @@ const PantallaOfertas = () => {
                           </td>
 
                           <td className="px-6 py-4">
+                            {precioVista != null ? (
+                              // VISTA PREVIA: azul (o rojo si queda bajo el costo). Todavía no se aplicó.
+                              <div className="flex flex-col">
+                                <span className="text-xs text-slate-400 line-through">${prod.precio?.toFixed(2)}</span>
+                                {estaEnOferta && (
+                                  <span className="text-[11px] text-amber-500/70 line-through" title="Oferta actual (se reemplazaría)">
+                                    ${prod.precioOferta?.toFixed(2)}
+                                  </span>
+                                )}
+                                <span className={`text-sm font-black ${vistaBajoCostoFila ? 'text-red-600' : 'text-blue-600'}`}>
+                                  ${precioVista.toFixed(2)}
+                                </span>
+                                {vistaBajoCostoFila && (
+                                  <span className="text-[10px] font-bold text-red-600">Bajo costo (${prod.ppp?.toFixed(2)})</span>
+                                )}
+                              </div>
+                            ) : (
                             <div className="flex flex-col">
                               <span className={`text-sm font-medium ${estaEnOferta ? 'text-slate-400 line-through text-xs' : 'text-slate-700 dark:text-slate-300'}`}>
                                 ${prod.precio?.toFixed(2)}
@@ -640,6 +910,7 @@ const PantallaOfertas = () => {
                                 </span>
                               )}
                             </div>
+                            )}
                           </td>
 
                           {/* CADUCIDAD */}

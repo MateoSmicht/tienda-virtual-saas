@@ -1,9 +1,21 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { fetchConToken } from '../../services/api';
 
+// Página y filtros de la lista: se recuerdan para que al volver de editar
+// un producto quede todo como estaba (dura mientras la pestaña esté abierta)
+const CLAVE_ESTADO_LISTA = 'admin_productos_lista';
+const leerEstadoGuardado = () => {
+  try {
+    return JSON.parse(sessionStorage.getItem(CLAVE_ESTADO_LISTA) || '{}') || {};
+  } catch {
+    return {};
+  }
+};
+
 const PantallaProductos = () => {
   const navigate = useNavigate();
+  const [estadoGuardado] = useState(leerEstadoGuardado);
 
   const [productos, setProductos] = useState([]);
   const [categorias, setCategorias] = useState([]); 
@@ -11,13 +23,15 @@ const PantallaProductos = () => {
 
   const [estadisticas, setEstadisticas] = useState({ total: 0, activos: 0, sinStock: 0 });
 
-  const [busqueda, setBusqueda] = useState('');
-  const [categoriaFiltro, setCategoriaFiltro] = useState('');
-  const [subcategoriaFiltro, setSubcategoriaFiltro] = useState(''); // NUEVO ESTADO
-  const [stockFiltro, setStockFiltro] = useState('');
+  const [busqueda, setBusqueda] = useState(estadoGuardado.busqueda || '');
+  const [categoriaFiltro, setCategoriaFiltro] = useState(estadoGuardado.categoriaFiltro || '');
+  const [subcategoriaFiltro, setSubcategoriaFiltro] = useState(estadoGuardado.subcategoriaFiltro || ''); // NUEVO ESTADO
+  const [stockFiltro, setStockFiltro] = useState(estadoGuardado.stockFiltro ?? '');
   
-  const [paginaActual, setPaginaActual] = useState(0);
+  const [paginaActual, setPaginaActual] = useState(estadoGuardado.pagina || 0);
   const [totalPaginas, setTotalPaginas] = useState(0);
+  const claveFiltros = JSON.stringify([busqueda, categoriaFiltro, subcategoriaFiltro, stockFiltro]);
+  const claveFiltrosIniciales = useRef(claveFiltros);
   const [totalElementos, setTotalElementos] = useState(0);
 
   useEffect(() => {
@@ -42,6 +56,11 @@ const PantallaProductos = () => {
         fetchConToken(`/productos/estadisticas`).then(r => r.json())
       ]);
       
+      // Si la página recordada ya no existe (ej: se borraron productos), vamos a la última que haya
+      if ((resProductos.content || []).length === 0 && nroPagina > 0 && resProductos.totalPages > 0) {
+        return cargarProductos(resProductos.totalPages - 1);
+      }
+
       setProductos(resProductos.content || []); 
       setTotalPaginas(resProductos.totalPages || 0);
       setTotalElementos(resProductos.totalElements || 0);
@@ -57,13 +76,26 @@ const PantallaProductos = () => {
 
   // El debounce ahora también escucha a subcategoriaFiltro
   useEffect(() => {
+    // Al entrar se abre la página recordada; si después cambia un filtro, vuelve a la primera
+    const filtrosSinCambios = claveFiltros === claveFiltrosIniciales.current;
+    if (!filtrosSinCambios) claveFiltrosIniciales.current = null;
     const timeout = setTimeout(() => {
-      cargarProductos(0); 
-    }, 500);
+      cargarProductos(filtrosSinCambios ? (estadoGuardado.pagina || 0) : 0); 
+    }, filtrosSinCambios ? 0 : 500);
 
     return () => clearTimeout(timeout);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [busqueda, categoriaFiltro, subcategoriaFiltro, stockFiltro]); 
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(CLAVE_ESTADO_LISTA, JSON.stringify({
+        pagina: paginaActual, busqueda, categoriaFiltro, subcategoriaFiltro, stockFiltro,
+      }));
+    } catch {
+      // sin sessionStorage simplemente no se recuerda
+    }
+  }, [paginaActual, busqueda, categoriaFiltro, subcategoriaFiltro, stockFiltro]);
 
   const eliminarProducto = async (id) => {
     const confirmacion = window.confirm("¿Estás seguro de que querés eliminar este producto? Esta acción no se puede deshacer.");

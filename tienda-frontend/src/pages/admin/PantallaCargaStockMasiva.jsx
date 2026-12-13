@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { verificarCodigoBarras, registrarIngresoStock, traerProveedores, fetchConToken } from '../../services/api';
 import { navegarTablaConFlechas } from '../../utils/navegacionTabla'; 
+import { EscanerCamara } from '../../components/admin/EscanerCamara';
 
 const PantallaCargarStockMasiva = () => {
   const navigate = useNavigate();
@@ -17,6 +18,9 @@ const PantallaCargarStockMasiva = () => {
   
   // Estado para el doble Enter
   const [esperandoConfirmacion, setEsperandoConfirmacion] = useState(false);
+
+  // Escáner con la cámara del celular (el mismo de Carga Rápida de Stock)
+  const [escaneando, setEscaneando] = useState(false);
 
   // Estados para la búsqueda por nombre (Modal)
   const [mostrarBuscadorNombre, setMostrarBuscadorNombre] = useState(false);
@@ -206,11 +210,21 @@ const PantallaCargarStockMasiva = () => {
   return (
     // Sacamos el h-screen y flex-col fijo para que sea una página que se desliza natural
     <div className="min-h-screen bg-slate-50/50 p-6" onClick={() => {
-      if (document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'SELECT' && !mostrarBuscadorNombre) {
+      if (document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'SELECT' && !mostrarBuscadorNombre && !escaneando) {
         inputEscanerRef.current?.focus();
       }
     }}>
       
+      {/* MODAL DEL ESCÁNER DE CÁMARA: cada código leído suma 1 unidad a la lista */}
+      <EscanerCamara
+        abierto={escaneando}
+        onCerrar={() => setEscaneando(false)}
+        onDetectado={(codigoLeido) => {
+          setEsperandoConfirmacion(false);
+          procesarEntrada(codigoLeido);
+        }}
+      />
+
       {/* Header y Acciones unificados y más compactos */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm mb-6 overflow-hidden">
         
@@ -249,6 +263,15 @@ const PantallaCargarStockMasiva = () => {
               />
             </div>
             
+            {/* BOTÓN PARA ABRIR CÁMARA */}
+            <button 
+              onClick={(e) => { e.stopPropagation(); setEscaneando(true); }}
+              className="flex items-center justify-center bg-teal-600 hover:bg-teal-700 text-white rounded-xl px-4 transition-colors shadow-sm shrink-0"
+              title="Escanear con cámara"
+            >
+              <span className="material-symbols-outlined">qr_code_scanner</span>
+            </button>
+
             <button 
               onClick={() => setMostrarBuscadorNombre(true)}
               className="flex items-center gap-2 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl border border-slate-200 transition-colors shrink-0"
