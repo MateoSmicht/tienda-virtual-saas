@@ -56,4 +56,9 @@ public interface MovimientoStockRepository extends JpaRepository<MovimientoStock
             @Param("fin") LocalDateTime fin,
             Pageable pageable
     );
+
+    // Para completar el proveedor de los productos con las boletas ya cargadas (más nuevas primero)
+    @Query("SELECT m FROM MovimientoStock m JOIN FETCH m.producto p JOIN FETCH m.proveedor " +
+           "WHERE m.proveedor IS NOT NULL AND p.proveedor IS NULL ORDER BY m.fecha DESC, m.id DESC")
+    List<MovimientoStock> comprasConProveedorDeProductosSinProveedor();
 }

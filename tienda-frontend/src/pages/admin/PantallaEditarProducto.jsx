@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { fetchConToken } from '../../services/api'; // 
+import { fetchConToken, traerProveedores } from '../../services/api';
 
 const PantallaEditarProducto = () => {
   const navigate = useNavigate();
   const { id } = useParams();
 
   const [categorias, setCategorias] = useState([]);
+  const [proveedores, setProveedores] = useState([]);
   const [categoriaSeleccionada, setCategoriaSeleccionada] = useState('');
   const [cargando, setCargando] = useState(true);
 
@@ -19,11 +20,16 @@ const PantallaEditarProducto = () => {
     ppp: '',
     stock: '',
     subcategoriaId: '', 
+    proveedorId: '',
     disponible: true,
     controlarStock: true
   });
 
   // 1. CARGAMOS LAS CATEGORÍAS Y EL PRODUCTO A EDITAR
+  useEffect(() => {
+    traerProveedores().then(setProveedores);
+  }, []);
+
   useEffect(() => {
     fetchConToken('/categorias')
       .then(res => res.json())
@@ -44,6 +50,7 @@ const PantallaEditarProducto = () => {
           ppp: productoDb.ppp || '',
           stock: productoDb.stock || '',
           subcategoriaId: productoDb.subcategoria?.id || '',
+          proveedorId: productoDb.proveedor?.id || '',
           disponible: productoDb.disponible,
           controlarStock: productoDb.controlarStock
         });
@@ -98,7 +105,9 @@ const PantallaEditarProducto = () => {
       stock: parseInt(formData.stock),
       disponible: formData.disponible,
       controlarStock: formData.controlarStock,
-      subcategoria: { id: parseInt(formData.subcategoriaId) } 
+      subcategoria: { id: parseInt(formData.subcategoriaId) },
+      // Sin elegir = sin proveedor. Se completa solo al cargar una boleta en Gestion Stock.
+      proveedor: formData.proveedorId ? { id: parseInt(formData.proveedorId) } : null
     };
 
     try {
@@ -186,6 +195,23 @@ const PantallaEditarProducto = () => {
                   ))
                 }
               </select>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Proveedor</label>
+              <select 
+                name="proveedorId" 
+                value={formData.proveedorId} 
+                onChange={handleChange} 
+                onKeyDown={saltarConEnter}
+                className="w-full rounded-lg border-slate-200 dark:border-slate-700 dark:bg-slate-800 focus:ring-primary focus:border-primary"
+              >
+                <option value="">Sin proveedor</option>
+                {proveedores.map(prov => (
+                  <option key={prov.id} value={prov.id}>{prov.nombre}</option>
+                ))}
+              </select>
+              <p className="text-xs text-slate-400 mt-1">Se completa solo al cargar una boleta en Gestion Stock. Se usa para los aumentos masivos.</p>
             </div>
 
           </div>

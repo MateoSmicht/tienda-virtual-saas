@@ -4,11 +4,18 @@ import {
   crearProveedor, 
   modificarProveedor, 
   eliminarProveedor, 
-  aumentarPreciosProveedor 
+  traerResumenProveedores
 } from '../../services/api';
+import ModalAumentoProveedor from './ModalAumentoProveedor';
+
+const fechaCorta = (fechaStr) => {
+  const fecha = fechaStr ? new Date(fechaStr) : null;
+  return fecha && !isNaN(fecha.getTime()) ? fecha.toLocaleDateString('es-AR') : '';
+};
 
 const PantallaProveedores = () => {
   const [proveedores, setProveedores] = useState([]);
+  const [resumen, setResumen] = useState({}); // por id: cantidad de productos y último aumento
   const [cargando, setCargando] = useState(true);
 
   // Estados para el Modal de Crear/Editar
@@ -18,15 +25,14 @@ const PantallaProveedores = () => {
     nombre: '', contacto: '', telefono: '', email: '', direccion: ''
   });
 
-  // Estados para el Modal de AUMENTO MASIVO
-  const [modalAumentoAbierto, setModalAumentoAbierto] = useState(false);
+  // Proveedor elegido para el AUMENTO MASIVO (null = modal cerrado)
   const [proveedorSeleccionado, setProveedorSeleccionado] = useState(null);
-  const [porcentajeAumento, setPorcentajeAumento] = useState('');
 
   const cargarDatos = async () => {
     setCargando(true);
-    const data = await traerProveedores();
+    const [data, filasResumen] = await Promise.all([traerProveedores(), traerResumenProveedores()]);
     setProveedores(data);
+    setResumen(Object.fromEntries(filasResumen.map(f => [f.proveedorId, f])));
     setCargando(false);
   };
 
@@ -67,30 +73,7 @@ const PantallaProveedores = () => {
       await eliminarProveedor(id);
       cargarDatos();
     } catch (error) {
-      alert("Error al eliminar. Verificá que no tenga productos asociados.");
-    }
-  };
-
-  // --- HANDLER KILLER FEATURE: AUMENTO MASIVO ---
-  const handleAbrirModalAumento = (prov) => {
-    setProveedorSeleccionado(prov);
-    setPorcentajeAumento('');
-    setModalAumentoAbierto(true);
-  };
-
-  const handleAplicarAumento = async (e) => {
-    e.preventDefault();
-    if (!porcentajeAumento || porcentajeAumento <= 0) return alert("Ingresá un porcentaje válido");
-    
-    const confirmar = window.confirm(`ATENCIÓN: Vas a aumentar un ${porcentajeAumento}% TODOS los productos de ${proveedorSeleccionado.nombre}. ¿Continuar?`);
-    if (!confirmar) return;
-
-    try {
-      await aumentarPreciosProveedor(proveedorSeleccionado.id, porcentajeAumento);
-      alert("¡Precios actualizados con éxito!");
-      setModalAumentoAbierto(false);
-    } catch (error) {
-      alert("Error al actualizar los precios");
+      alert("No se pudo eliminar. Si ya cargaste boletas de este proveedor, quedan en el historial y no se puede borrar.");
     }
   };
 
@@ -118,25 +101,33 @@ const PantallaProveedores = () => {
               <th className="px-6 py-4">Empresa / Nombre</th>
               <th className="px-6 py-4">Contacto</th>
               <th className="px-6 py-4">Teléfono</th>
+              <th className="px-6 py-4 text-center">Productos</th>
+              <th className="px-6 py-4">Último aumento</th>
               <th className="px-6 py-4 text-center">Acciones Rápidas</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
             {cargando ? (
-              <tr><td colSpan="4" className="text-center py-10">Cargando proveedores...</td></tr>
+              <tr><td colSpan="6" className="text-center py-10">Cargando proveedores...</td></tr>
             ) : proveedores.length === 0 ? (
-              <tr><td colSpan="4" className="text-center py-10 text-slate-400">No hay proveedores registrados.</td></tr>
+              <tr><td colSpan="6" className="text-center py-10 text-slate-400">No hay proveedores registrados.</td></tr>
             ) : (
               proveedores.map(p => (
                 <tr key={p.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors">
                   <td className="px-6 py-4 font-black text-slate-800 dark:text-slate-200">{p.nombre}</td>
                   <td className="px-6 py-4 font-medium">{p.contacto || '-'}</td>
                   <td className="px-6 py-4">{p.telefono || '-'}</td>
+                  <td className="px-6 py-4 text-center font-bold text-slate-700 dark:text-slate-200">{resumen[p.id]?.cantidadProductos ?? 0}</td>
+                  <td className="px-6 py-4 text-slate-500">
+                    {resumen[p.id]?.ultimoAumentoFecha
+                      ? `${fechaCorta(resumen[p.id].ultimoAumentoFecha)} (${resumen[p.id].ultimoAumentoPorcentaje > 0 ? '+' : ''}${resumen[p.id].ultimoAumentoPorcentaje}%)`
+                      : '-'}
+                  </td>
                   <td className="px-6 py-4">
                     <div className="flex items-center justify-center gap-2">
                       {/* BOTÓN ESTRELLA: Aumentar Precios */}
                       <button 
-                        onClick={() => handleAbrirModalAumento(p)}
+                        onClick={() => setProveedorSeleccionado(p)}
                         className="px-3 py-1.5 bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400 hover:bg-teal-100 rounded-lg font-bold flex items-center gap-1 transition-colors"
                         title="Aplicar aumento masivo a este proveedor"
                       >
@@ -200,46 +191,13 @@ const PantallaProveedores = () => {
         </div>
       )}
 
-      {/* ========================================= */}
-      {/* MODAL 2: AUMENTO MASIVO (KILLER FEATURE)  */}
-      {/* ========================================= */}
-      {modalAumentoAbierto && proveedorSeleccionado && (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
-          <div className="bg-white dark:bg-slate-900 w-full max-w-sm rounded-2xl shadow-2xl p-6 border-t-4 border-teal-500">
-            <div className="flex items-center gap-3 mb-4">
-              <span className="material-symbols-outlined text-teal-500 text-3xl">price_change</span>
-              <h3 className="text-xl font-black">Aumento Masivo</h3>
-            </div>
-            
-            <p className="text-sm text-slate-500 mb-6">
-              Aplicar aumento a todos los productos pertenecientes a <strong className="text-slate-800 dark:text-slate-200">{proveedorSeleccionado.nombre}</strong>.
-            </p>
-
-            <form onSubmit={handleAplicarAumento}>
-              <label className="text-xs font-bold text-slate-500 uppercase block mb-2">Porcentaje de Aumento (%)</label>
-              <div className="relative mb-8">
-                <input 
-                  autoFocus
-                  type="number" 
-                  step="0.01"
-                  required
-                  value={porcentajeAumento} 
-                  onChange={e => setPorcentajeAumento(e.target.value)} 
-                  className="w-full p-4 pl-6 bg-slate-50 dark:bg-slate-950 border-2 border-teal-200 dark:border-teal-900/50 rounded-xl text-3xl font-black text-teal-700 dark:text-teal-400 outline-none focus:border-teal-500" 
-                  placeholder="Ej: 15" 
-                />
-                <span className="absolute right-6 top-4 text-2xl font-black text-slate-300">%</span>
-              </div>
-              
-              <div className="flex gap-3">
-                <button type="button" onClick={() => setModalAumentoAbierto(false)} className="flex-1 py-3 bg-slate-100 dark:bg-slate-800 rounded-xl font-bold text-slate-600">Cancelar</button>
-                <button type="submit" className="flex-[2] py-3 bg-teal-600 hover:bg-teal-700 text-white rounded-xl font-bold shadow-lg shadow-teal-500/30 transition-colors">
-                  Aplicar Aumento
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+      {/* MODAL 2: AUMENTO MASIVO CON VISTA PREVIA */}
+      {proveedorSeleccionado && (
+        <ModalAumentoProveedor
+          proveedor={proveedorSeleccionado}
+          onCerrar={() => setProveedorSeleccionado(null)}
+          onAplicado={() => { setProveedorSeleccionado(null); cargarDatos(); }}
+        />
       )}
 
     </div>

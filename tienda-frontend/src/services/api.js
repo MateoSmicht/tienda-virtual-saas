@@ -249,13 +249,41 @@ export const eliminarProveedor = async (id) => {
 };
 
 
-export const aumentarPreciosProveedor = async (id, porcentaje) => {
+// opciones: { porcentaje, aplicarA: 'AMBOS' | 'COSTO' | 'PRECIO', redondeo: 0 | 10 | 50 | 100, ajustarOfertas }
+export const aumentarPreciosProveedor = async (id, opciones) => {
   const res = await fetchConToken(`/proveedores/${id}/aumentar-precios`, {
     method: 'PUT',
-    body: JSON.stringify({ porcentaje: parseFloat(porcentaje) })
+    body: JSON.stringify({ ...opciones, porcentaje: parseFloat(opciones.porcentaje) })
   });
-  if (!res.ok) throw new Error(await res.text());
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || 'Error al actualizar los precios');
+  }
   return await res.json();
+};
+
+// Productos asociados a un proveedor (vista previa del aumento)
+export const traerProductosProveedor = async (id) => {
+  const res = await fetchConToken(`/proveedores/${id}/productos`);
+  if (!res.ok) throw new Error('Error al traer los productos del proveedor');
+  return await res.json();
+};
+
+export const traerAumentosProveedor = async (id) => {
+  const res = await fetchConToken(`/proveedores/${id}/aumentos`);
+  if (!res.ok) return [];
+  return await res.json();
+};
+
+// Por proveedor: cantidad de productos asociados y último aumento
+export const traerResumenProveedores = async () => {
+  try {
+    const res = await fetchConToken('/proveedores/resumen');
+    if (!res.ok) return [];
+    return await res.json();
+  } catch {
+    return [];
+  }
 };
 
 // ==========================================

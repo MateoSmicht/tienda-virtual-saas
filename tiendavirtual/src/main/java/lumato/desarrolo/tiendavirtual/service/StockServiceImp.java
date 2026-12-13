@@ -85,6 +85,11 @@ public class StockServiceImp implements StockService {
                 producto.setPrecio(item.getPrecio());
             }
 
+            // El producto queda asociado al último proveedor que lo vendió (para los aumentos masivos)
+            if (proveedor != null) {
+                producto.setProveedor(proveedor);
+            }
+
             productoRepository.save(producto);
         }
     }

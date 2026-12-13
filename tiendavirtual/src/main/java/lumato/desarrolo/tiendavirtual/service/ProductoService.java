@@ -39,7 +39,6 @@ public interface ProductoService {
     Page<Producto> obtenerProductosPaginadosYFiltrados(int page, int size, boolean todos, String busqueda, Long categoriaId, Long subcategoriaId, Integer stockMax) ;
     ProductoSugeridoDTO buscarSugerenciaGlobal(String codigoBarras);
     @Transactional
-    void aumentarPreciosPorProveedor(Long proveedorId, Double porcentaje);
 
     Page<Producto> obtenerCatalogoPorTiendaSlug(String slug, int page, int size, String busqueda, Long categoriaId, Long subcategoriaId);
 

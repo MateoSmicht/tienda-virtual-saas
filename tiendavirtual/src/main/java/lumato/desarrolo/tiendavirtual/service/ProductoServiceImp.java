@@ -13,6 +13,7 @@ import lumato.desarrolo.tiendavirtual.model.enums.TipoMovimientoStock;
 import lumato.desarrolo.tiendavirtual.repository.MovimientoStockRepository;
 import lumato.desarrolo.tiendavirtual.repository.NegocioRepository;
 import lumato.desarrolo.tiendavirtual.repository.ProductoRepository;
+import lumato.desarrolo.tiendavirtual.repository.ProveedorRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -37,6 +38,8 @@ public class ProductoServiceImp implements ProductoService {
     private MovimientoStockRepository movimientoStockRepository; // Asegurate de tenerlo inyectado
     @Autowired
     private NegocioRepository negocioRepository;
+    @Autowired
+    private ProveedorRepository proveedorRepository;
 
     @Override
     public Page<Producto> obtenerOfertas(int page, int size) {
@@ -70,6 +73,13 @@ public class ProductoServiceImp implements ProductoService {
             producto.setDisponible(true);
         }
 
+        // Solo se acepta un proveedor del mismo negocio (si no, queda sin proveedor)
+        if (producto.getProveedor() != null) {
+            Long proveedorId = producto.getProveedor().getId();
+            producto.setProveedor(proveedorId == null ? null
+                    : proveedorRepository.findByIdAndNegocioId(proveedorId, negocio.getId()).orElse(null));
+        }
+
         producto.setNegocio(negocio);
         return productoRepository.save(producto);
     }
@@ -100,6 +110,12 @@ public class ProductoServiceImp implements ProductoService {
     public void modificarProducto(Long id, Producto productoModificado) {
         Producto existente = obtenerPorId(id); // Valida propiedad y existencia
         productoModificado.setId(existente.getId());
+
+        // La pantalla de edición no maneja ofertas: se conservan las que ya tenía
+        // (antes se borraban al guardar cualquier cambio del producto)
+        productoModificado.setEsOferta(existente.getEsOferta());
+        productoModificado.setPrecioOferta(existente.getPrecioOferta());
+        productoModificado.setFechaFinOferta(existente.getFechaFinOferta());
         guardarProducto(productoModificado);
     }
 
@@ -262,14 +278,6 @@ public class ProductoServiceImp implements ProductoService {
         return productoRepository.buscarConFiltrosDinamicosMultiTenant(busqueda, categoriaId, subcategoriaId, stockMax, todos, negocioId, pageable);
     }
 
-    @Transactional
-    @Override
-    public void aumentarPreciosPorProveedor(Long proveedorId, Double porcentaje) {
-        Long negocioId = authService.obtenerNegocioDelUsuarioActual().getId();
-        Double factor = 1 + (porcentaje / 100);
-
-        productoRepository.aumentarPreciosPorProveedorAndNegocio(proveedorId, factor, negocioId);
-    }
 
     @Override
     public ProductoSugeridoDTO buscarSugerenciaGlobal(String codigoBarras) {

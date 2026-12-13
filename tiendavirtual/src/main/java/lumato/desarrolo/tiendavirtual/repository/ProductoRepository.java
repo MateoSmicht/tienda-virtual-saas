@@ -73,14 +73,16 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
             Pageable pageable
     );
 
+    // Productos asociados a un proveedor (para el aumento masivo y su vista previa)
+    List<Producto> findByProveedorIdAndNegocioIdOrderByNombreAsc(Long proveedorId, Long negocioId);
+
+    @Query("SELECT p.proveedor.id, COUNT(p) FROM Producto p WHERE p.negocio.id = :negocioId AND p.proveedor IS NOT NULL GROUP BY p.proveedor.id")
+    List<Object[]> contarProductosPorProveedor(@Param("negocioId") Long negocioId);
+
     @Modifying
     @Transactional
-    @Query("UPDATE Producto p SET p.precio = p.precio * :factor WHERE p.proveedor.id = :proveedorId AND p.negocio.id = :negocioId")
-    void aumentarPreciosPorProveedorAndNegocio(
-            @Param("proveedorId") Long proveedorId,
-            @Param("factor") Double factor,
-            @Param("negocioId") Long negocioId
-    );
+    @Query("UPDATE Producto p SET p.proveedor = null WHERE p.proveedor.id = :proveedorId AND p.negocio.id = :negocioId")
+    int desasociarProveedor(@Param("proveedorId") Long proveedorId, @Param("negocioId") Long negocioId);
 
     @Modifying
     @Transactional
