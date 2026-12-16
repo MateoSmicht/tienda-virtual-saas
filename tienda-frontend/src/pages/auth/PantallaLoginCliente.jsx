@@ -7,6 +7,7 @@ import { useDatosNegocio } from '../../hooks/useDatosNegocio';
 import { interpretarErrorLogin, mensajeCredencialesInvalidas, useBloqueoLogin } from '../../hooks/useBloqueoLogin';
 import { LogoNegocio } from '../../components/store/LogoNegocio';
 import { AvisoBloqueoLogin } from '../../components/auth/AvisoBloqueoLogin';
+import { MENSAJE_TELEFONO_INVALIDO, telefonoParaWhatsapp } from '../../utils/telefono';
 
 export const PantallaLoginCliente = ({ tiendaSlug: tiendaSlugProp }) => {
     const params = useParams();
@@ -94,6 +95,10 @@ export const PantallaLoginCliente = ({ tiendaSlug: tiendaSlugProp }) => {
                 }
 
             } else {
+                if (!telefonoParaWhatsapp(telefono)) {
+                    setError(MENSAJE_TELEFONO_INVALIDO);
+                    return;
+                }
                 console.log("Enviando registro con tiendaSlug:", tiendaSlug);
                 const response = await fetch(`${API_URL}/api/register`, {
                     method: 'POST',

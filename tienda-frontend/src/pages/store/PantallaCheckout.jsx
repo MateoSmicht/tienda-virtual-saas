@@ -4,6 +4,7 @@ import { useCart } from '../../context/CartContext';
 // IMPORTAMOS LA NUEVA FUNCIÓN PÚBLICA
 import { fetchConToken, traerDatosPublicosTienda } from '../../services/api';
 import { jwtDecode } from "jwt-decode";
+import { linkWhatsapp } from '../../utils/telefono';
 
 // Elecciones del checkout guardadas mientras el cliente crea su cuenta
 const CLAVE_BORRADOR = 'checkout_borrador';
@@ -73,11 +74,9 @@ export const PantallaCheckout = ({ tiendaSlug }) => {
     };
 
     const generarLinkWhatsapp = (nroPedido, montoTotal) => {
-        const telefono = (datosTienda?.whatsapp || '').replace(/\D/g, '');
-        const texto = encodeURIComponent(
-            `¡Hola! Acabo de realizar el Pedido #${nroPedido} por ${formatPrice(montoTotal)} en ${datosTienda?.nombre || 'la tienda'}. Te adjunto el comprobante de transferencia bancaria.`
-        );
-        return telefono ? `https://wa.me/${telefono}?text=${texto}` : `https://wa.me/?text=${texto}`;
+        const mensaje =
+            `¡Hola! Acabo de realizar el Pedido #${nroPedido} por ${formatPrice(montoTotal)} en ${datosTienda?.nombre || 'la tienda'}. Te adjunto el comprobante de transferencia bancaria.`;
+        return linkWhatsapp(datosTienda?.whatsapp, mensaje);
     };
 
     const formatPrice = (price) => {

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import ModalNuevoPedido from './ModalNuevoPedido';
 import { fetchConToken, obtenerCajaActual } from '../../services/api';
+import { linkWhatsapp, telefonoParaWhatsapp } from '../../utils/telefono';
 
 const PantallaPedidos = () => {
   const [pedidos, setPedidos] = useState([]);
@@ -648,6 +649,7 @@ const PantallaPedidos = () => {
                     onClick={() => {
                       const telefono = pedidoSeleccionado.usuario?.telefono || '';
                       if (!telefono) return alert("El cliente no tiene teléfono registrado.");
+                      if (!telefonoParaWhatsapp(telefono)) return alert(`El teléfono del cliente (${telefono}) está incompleto o mal escrito. Corregilo en Clientes para poder avisarle.`);
                       // Nombre del negocio: el del pedido o el guardado al iniciar sesión
                       const nombreNegocio = pedidoSeleccionado.negocio?.nombre || localStorage.getItem('nombreNegocio') || 'nuestra tienda';
                       const mensaje = [
@@ -657,8 +659,7 @@ const PantallaPedidos = () => {
                         `El total de tu orden es de *$${Number(pedidoSeleccionado.total || 0).toLocaleString('es-AR')}*.`,
                         '¡Cualquier duda consultanos por acá!',
                       ].join('\n');
-                      // Solo los dígitos del teléfono (antes el regex /\\D/ no sacaba espacios ni guiones)
-                      window.open(`https://wa.me/${telefono.replace(/\D/g, '')}?text=${encodeURIComponent(mensaje)}`, '_blank', 'noopener,noreferrer');
+                      window.open(linkWhatsapp(telefono, mensaje), '_blank', 'noopener,noreferrer');
                     }}
                     className="w-full sm:w-auto bg-emerald-500 hover:bg-emerald-600 text-white px-6 py-2.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 transition-all hover:-translate-y-0.5"
                   >

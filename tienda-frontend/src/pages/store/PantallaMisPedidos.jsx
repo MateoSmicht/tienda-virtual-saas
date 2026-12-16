@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { traerMisPedidos, traerDatosPublicosTienda } from "../../services/api";
 import { obtenerSlugDelHost } from '../../utils/dominio';
+import { linkWhatsapp } from '../../utils/telefono';
 
 export const PantallaMisPedidos = ({ tiendaSlug }) => {
     // Slug efectivo
@@ -60,11 +61,9 @@ export const PantallaMisPedidos = ({ tiendaSlug }) => {
     };
 
     const generarLinkWhatsapp = (nroPedido, montoTotal) => {
-        const telefono = (datosTienda?.whatsapp || '').replace(/\D/g, '');
-        const texto = encodeURIComponent(
-            `¡Hola! Te escribo por el Pedido #${nroPedido} (${formatPrice(montoTotal)}) realizado en ${datosTienda?.nombre || 'la tienda'}. Te adjunto el comprobante de transferencia.`
-        );
-        return telefono ? `https://wa.me/${telefono}?text=${texto}` : `https://wa.me/?text=${texto}`;
+        const mensaje =
+            `¡Hola! Te escribo por el Pedido #${nroPedido} (${formatPrice(montoTotal)}) realizado en ${datosTienda?.nombre || 'la tienda'}. Te adjunto el comprobante de transferencia.`;
+        return linkWhatsapp(datosTienda?.whatsapp, mensaje);
     };
 
     const formatPrice = (price) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(price || 0);

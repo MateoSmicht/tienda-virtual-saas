@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom'; // 1. Importamos useParams
 import { fetchConToken } from '../../services/api';
 import { obtenerSlugDelHost } from '../../utils/dominio';
+import { MENSAJE_TELEFONO_INVALIDO, telefonoParaWhatsapp } from '../../utils/telefono';
 
 // 2. Recibimos tiendaSlug como prop (por si acaso)
 const PantallaClientes = ({ tiendaSlug: tiendaSlugProp }) => {
@@ -62,6 +63,10 @@ const PantallaClientes = ({ tiendaSlug: tiendaSlugProp }) => {
   // GUARDAR CLIENTE
 const guardarCliente = async (e) => {
     e.preventDefault();
+
+    if (clienteActual.telefono && !telefonoParaWhatsapp(clienteActual.telefono)) {
+      return alert(MENSAJE_TELEFONO_INVALIDO);
+    }
     
     // CAMBIO AQUÍ: Cambiamos '/register' por '/user'
     const url = modoEdicion 

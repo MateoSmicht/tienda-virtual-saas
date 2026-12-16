@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { fetchConToken } from '../../services/api';
+import { MENSAJE_TELEFONO_INVALIDO, telefonoParaWhatsapp } from '../../utils/telefono';
 
 const ModalEditarPerfil = ({ onClose }) => {
   const [pestañaActiva, setPestañaActiva] = useState('datos'); // 'datos' o 'seguridad'
@@ -46,6 +47,7 @@ const ModalEditarPerfil = ({ onClose }) => {
     e.preventDefault();
     setError('');
     setExito('');
+    if (telefono && !telefonoParaWhatsapp(telefono)) return setError(MENSAJE_TELEFONO_INVALIDO);
     setCargando(true);
 
     try {
