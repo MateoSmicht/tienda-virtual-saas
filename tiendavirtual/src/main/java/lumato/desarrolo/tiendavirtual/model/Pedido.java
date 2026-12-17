@@ -47,6 +47,34 @@ public class Pedido {
     @Column(columnDefinition = "TEXT")
     private String mensaje;
 
+    // --- Mercado Pago ---
+
+    // Número de operación: con este dato se busca el cobro en Mercado Pago ante un reclamo
+    private Long mpPaymentId;
+
+    // Identifica al pedido dentro de Mercado Pago
+    @JsonIgnore
+    @Column(length = 64, unique = true)
+    private String mpReferencia;
+
+    @JsonIgnore
+    @Column(length = 500)
+    private String mpLink;
+
+    @JsonIgnore
+    private LocalDateTime mpLinkVence;
+
+    // Problemas con el cobro que el local tiene que resolver (monto distinto, devolución, falta de stock)
+    @Column(columnDefinition = "TEXT")
+    private String alertaPago;
+
+    /** Link para pagar, o null si el pedido ya no se puede pagar. */
+    public String linkDePagoVigente() {
+        boolean sePuedePagar = estado == EstadoPedido.PENDIENTE && mpPaymentId == null
+                && mpLinkVence != null && mpLinkVence.isAfter(LocalDateTime.now());
+        return sePuedePagar ? mpLink : null;
+    }
+
     // Antes de guardar por primera vez en MySQL, seteamos la fecha y el estado
     // inicial
     @PrePersist

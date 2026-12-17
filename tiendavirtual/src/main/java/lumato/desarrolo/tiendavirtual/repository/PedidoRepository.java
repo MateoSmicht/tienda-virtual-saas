@@ -1,5 +1,6 @@
 package lumato.desarrolo.tiendavirtual.repository;
 
+import jakarta.persistence.LockModeType;
 import lumato.desarrolo.tiendavirtual.dto.ProductoStatDTO;
 import lumato.desarrolo.tiendavirtual.model.Pedido;
 import lumato.desarrolo.tiendavirtual.model.enums.EstadoPedido;
@@ -7,6 +8,7 @@ import lumato.desarrolo.tiendavirtual.model.enums.MetodoPago;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -115,11 +117,33 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
             @Param("negocioId") Long negocioId
     );
 
-    List<Pedido> findByEstadoAndMetodoPagoAndFechaPedidoBeforeAndCajaIdIsNull(
-            EstadoPedido estado,
-            MetodoPago metodoPago,
-            LocalDateTime limite
-    );
+    // ==========================================
+    // MERCADO PAGO
+    // ==========================================
+
+    // Con bloqueo: quien llega segundo espera y ve el pedido ya actualizado
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p FROM Pedido p WHERE p.id = :id AND p.negocio.id = :negocioId")
+    Optional<Pedido> buscarConBloqueo(@Param("id") Long id, @Param("negocioId") Long negocioId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p FROM Pedido p WHERE p.mpReferencia = :referencia AND p.negocio.id = :negocioId")
+    Optional<Pedido> buscarPorReferenciaConBloqueo(@Param("referencia") String referencia, @Param("negocioId") Long negocioId);
+
+    @Query("SELECT p FROM Pedido p JOIN FETCH p.negocio WHERE p.id = :id AND p.usuario.id = :usuarioId AND p.metodoPago = :metodo")
+    Optional<Pedido> buscarDelCliente(@Param("id") Long id, @Param("usuarioId") Long usuarioId, @Param("metodo") MetodoPago metodo);
+
+    // Los que tienen mpPaymentId ya se cobraron: nunca se cancelan solos
+    @Query("SELECT p FROM Pedido p JOIN FETCH p.negocio " +
+            "WHERE p.estado = lumato.desarrolo.tiendavirtual.model.enums.EstadoPedido.PENDIENTE " +
+            "AND p.metodoPago = lumato.desarrolo.tiendavirtual.model.enums.MetodoPago.MERCADO_PAGO " +
+            "AND p.cajaId IS NULL AND p.mpPaymentId IS NULL AND p.fechaPedido < :limite")
+    List<Pedido> buscarVencidosSinPago(@Param("limite") LocalDateTime limite);
+
+    @Query("SELECT p FROM Pedido p JOIN FETCH p.negocio " +
+            "WHERE p.estado = lumato.desarrolo.tiendavirtual.model.enums.EstadoPedido.PENDIENTE " +
+            "AND p.mpReferencia IS NOT NULL AND p.mpPaymentId IS NULL AND p.fechaPedido >= :desde")
+    List<Pedido> buscarEsperandoPago(@Param("desde") LocalDateTime desde);
 
     Page<Pedido> findByUsuarioIdAndNegocioIdOrderByFechaPedidoDesc(Long usuarioId, Long negocioId, Pageable pageable);
 }

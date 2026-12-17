@@ -51,6 +51,10 @@ export const PantallaCheckout = ({ tiendaSlug }) => {
             try {
                 const info = await traerDatosPublicosTienda(tiendaSlug);
                 setDatosTienda(info);
+                // Si el borrador traía Mercado Pago y la tienda no lo tiene, vuelve a la opción por defecto
+                if (!info?.mercadoPagoHabilitado) {
+                    setMetodoPago(actual => (actual === 'MERCADO_PAGO' ? 'TRANSFERENCIA' : actual));
+                }
             } catch (err) {
                 console.error("No se pudieron cargar los datos de configuración del local", err);
             }
@@ -148,7 +152,9 @@ export const PantallaCheckout = ({ tiendaSlug }) => {
 
                 if (data.linkDePago) {
                     vaciarCarrito();
-                    window.location.href = data.linkDePago;
+                    // Si vuelve con "atrás" desde Mercado Pago, cae en Mis pedidos, donde puede pagar este mismo pedido
+                    navigate('/mis-pedidos', { replace: true });
+                    window.location.assign(data.linkDePago);
                 } else if (metodoPago === 'MERCADO_PAGO' && !data.linkDePago) {
                     alert("No se pudo obtener el link de pago de Mercado Pago. Por favor, intentá nuevamente o elegí otro medio de pago.");
                 } else if (metodoPago === 'TRANSFERENCIA') {
@@ -370,8 +376,9 @@ export const PantallaCheckout = ({ tiendaSlug }) => {
                             <h2 className="text-2xl font-bold mb-6">Método de Pago</h2>
                             <div className="space-y-4">
 
-                                {/* 1. Opción Mercado Pago */}
-                               {/* <label className="relative flex cursor-pointer items-center justify-between rounded-xl border-2 border-primary/10 bg-white dark:bg-slate-800/50 p-4 transition-all has-[:checked]:border-primary has-[:checked]:bg-primary/5 hover:border-primary/30">
+                                {/* 1. Opción Mercado Pago (solo si la tienda tiene su cuenta conectada) */}
+                                {datosTienda?.mercadoPagoHabilitado && (
+                                <label className="relative flex cursor-pointer items-center justify-between rounded-xl border-2 border-primary/10 bg-white dark:bg-slate-800/50 p-4 transition-all has-[:checked]:border-primary has-[:checked]:bg-primary/5 hover:border-primary/30">
                                     <div className="flex items-center gap-4">
                                         <div className="flex p-2 rounded-full bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400">
                                             <span className="material-symbols-outlined">credit_card</span>
@@ -389,10 +396,11 @@ export const PantallaCheckout = ({ tiendaSlug }) => {
                                         name="payment" 
                                         value="MERCADO_PAGO" 
                                         checked={metodoPago === 'MERCADO_PAGO'} 
-                                        onChange={() => setMetodoPago('MERCADO_PAGO')} 
-                                        className="w-5 h-5 text-primary focus:ring-primary" 
+                                        onChange={() => setMetodoPago('MERCADO_PAGO')}
+                                        className="w-5 h-5 text-primary focus:ring-primary"
                                     />
-                                </label>*/}
+                                </label>
+                                )}
 
                                 {/* 2. Opción Transferencia */}
                                 <label className="relative flex cursor-pointer items-center justify-between rounded-xl border-2 border-primary/10 bg-white dark:bg-slate-800/50 p-4 transition-all has-[:checked]:border-primary has-[:checked]:bg-primary/5 hover:border-primary/30">

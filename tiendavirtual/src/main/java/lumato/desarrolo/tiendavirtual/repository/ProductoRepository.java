@@ -31,6 +31,14 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
             Long negocioId
     );
 
+    // Descuenta en la propia base, así dos ventas simultáneas no se pisan. Devuelve 0 si no controla stock.
+    @Modifying
+    @Query("UPDATE Producto p SET p.stock = COALESCE(p.stock, 0) - :cantidad WHERE p.id = :id AND p.controlarStock = true")
+    int descontarStockVendido(@Param("id") Long id, @Param("cantidad") Integer cantidad);
+
+    @Query("SELECT p.stock FROM Producto p WHERE p.id = :id")
+    Integer obtenerStock(@Param("id") Long id);
+
     // ==========================================
     // CONTEOS Y ESTADÍSTICAS MULTI-TENANT
     // ==========================================

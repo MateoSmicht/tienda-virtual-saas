@@ -192,7 +192,7 @@ const PantallaPedidos = () => {
           setPedidos(prev => prev.map(p => p.id === pedidoId ? pedidoActualizadoDB : p));
           setPedidoSeleccionado(prev => prev && prev.id === pedidoId ? pedidoActualizadoDB : prev);
         } else {
-          alert("No se pudo modificar la cantidad. Verifique el stock disponible.");
+          alert("No se pudo modificar el pedido. Verificá el stock disponible, y que el cliente no tenga un link de Mercado Pago abierto (vence a los 30 minutos).");
           // Si falló (ej. stock insuficiente), revertir pidiendo el pedido original
           const resPedido = await fetchConToken(`/pedidos/${pedidoId}`);
           if (resPedido.ok) {
@@ -419,6 +419,11 @@ const PantallaPedidos = () => {
                           <span className="text-[10px] text-slate-400 font-medium uppercase tracking-wider">
                             • {p.metodoPago ? p.metodoPago.replace('_', ' ') : 'S/N'}
                           </span>
+                          {p.alertaPago && (
+                            <span className="bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400 px-1.5 py-0.5 rounded text-[10px] font-bold flex items-center gap-1" title={p.alertaPago}>
+                              <span className="material-symbols-outlined text-[12px]">warning</span> Revisar pago
+                            </span>
+                          )}
                         </div>
                       </td>
                       <td className="px-6 py-4 text-sm font-medium text-slate-500">{new Date(p.fechaPedido || p.fecha).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} hs</td>
@@ -635,6 +640,21 @@ const PantallaPedidos = () => {
                   <span className="text-2xl font-black text-teal-600">${pedidoSeleccionado.total?.toLocaleString('es-AR', { minimumFractionDigits: 2 })}</span>
                 </div>
               </div>
+
+              {/* COBRO DE MERCADO PAGO */}
+              {pedidoSeleccionado.alertaPago && (
+                <div role="alert" className="bg-red-50 dark:bg-red-900/10 p-5 rounded-2xl border border-red-200 dark:border-red-800/50">
+                  <p className="text-sm font-black text-red-800 dark:text-red-400 flex items-center gap-1">
+                    <span className="material-symbols-outlined text-[18px]">warning</span> Revisá este cobro
+                  </p>
+                  <p className="text-sm text-red-700 dark:text-red-300 mt-1 whitespace-pre-line">{pedidoSeleccionado.alertaPago}</p>
+                </div>
+              )}
+              {pedidoSeleccionado.mpPaymentId && (
+                <p className="text-xs text-slate-500">
+                  N° de operación de Mercado Pago: <span className="font-mono font-bold text-slate-700 dark:text-slate-300">{pedidoSeleccionado.mpPaymentId}</span>
+                </p>
+              )}
 
               {/* BOTÓN DE WHATSAPP (Aparece si hay un cliente o no es de caja) */}
               {!(esPedidoPorCaja && !pedidoSeleccionado.usuario) && (

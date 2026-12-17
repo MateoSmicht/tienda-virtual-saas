@@ -4,6 +4,7 @@ import lumato.desarrolo.tiendavirtual.dto.*;
 import lumato.desarrolo.tiendavirtual.exception.StockInsuficienteException;
 import lumato.desarrolo.tiendavirtual.model.*;
 import lumato.desarrolo.tiendavirtual.model.enums.EstadoPedido;
+import lumato.desarrolo.tiendavirtual.model.enums.MetodoPago;
 import lumato.desarrolo.tiendavirtual.model.enums.TipoMovimientoStock;
 import lumato.desarrolo.tiendavirtual.repository.MovimientoStockRepository;
 import lumato.desarrolo.tiendavirtual.repository.PedidoRepository;
@@ -217,22 +218,17 @@ public class PedidoServiceImp implements PedidoService {
         String nombreCliente = (cliente != null) ? cliente.getNombre() : "Consumidor Final";
         response.setMensaje("¡Venta registrada con éxito a " + nombreCliente + "!");
 
-        if (pedidoGuardado.getCajaId() == null) {
+        if (pedidoGuardado.getMetodoPago() == MetodoPago.MERCADO_PAGO) {
+            // En la web el aviso al local sale recién cuando se acredita el pago. En el mostrador el cajero le pasa
+            // el link al cliente, que tiene que volver a la tienda y no al panel (por eso va sin origin).
+            String origenComprador = pedidoGuardado.getCajaId() == null ? origin : null;
+            response.setLinkDePago(mercadoPagoService.crearLinkDePago(pedidoGuardado, origenComprador));
+        } else if (pedidoGuardado.getCajaId() == null) {
             try {
                 emailService.enviarAvisoDeNuevoPedido(pedidoGuardado);
             } catch (Exception e) {
                 System.out.println("Error al enviar el correo: " + e.getMessage());
             }
-        }
-
-        if (pedidoGuardado.getMetodoPago().name().equals("MERCADO_PAGO")) {
-            String link = (origin != null && !origin.isBlank())
-                    ? mercadoPagoService.crearLinkDePago(pedidoGuardado, origin)
-                    : mercadoPagoService.crearLinkDePago(pedidoGuardado);
-            if (link == null) {
-                throw new RuntimeException("No se pudo generar el link de pago con Mercado Pago. Verificá las credenciales de la tienda.");
-            }
-            response.setLinkDePago(link);
         }
 
         return response;
@@ -271,7 +267,9 @@ public class PedidoServiceImp implements PedidoService {
 
         Usuario usuarioActual = authService.obtenerUsuarioDelToken(authHeader);
         Negocio negocioActual = usuarioActual.getNegocio();
-        Pedido pedido = obtenerPedidoPorId(id);
+        // Con bloqueo, por si justo llega el aviso de pago de Mercado Pago
+        Pedido pedido = pedidoRepository.buscarConBloqueo(id, negocioActual.getId())
+                .orElseThrow(() -> new RuntimeException("Pedido no encontrado o no tienes permiso para verlo."));
 
         EstadoPedido estadoActual = pedido.getEstado();
 
@@ -391,6 +389,16 @@ public class PedidoServiceImp implements PedidoService {
         return misPedidosPage.map(this::convertirAPedidoDTO);
     }
 
+    private void validarQueSePuedeEditar(Pedido pedido) {
+        if (pedido.getEstado() != EstadoPedido.PENDIENTE) {
+            throw new IllegalStateException("Para modificar los productos, primero debes pasar el pedido a estado PENDIENTE.");
+        }
+        // El link ya tiene el monto fijado: si cambia el total, el cliente pagaría otro importe
+        if (pedido.linkDePagoVigente() != null) {
+            throw new IllegalStateException("El cliente tiene un link de Mercado Pago abierto por este total. Esperá a que pague o a que venza.");
+        }
+    }
+
     private void recalcularTotal(Pedido pedido) {
         double subtotalProductos = pedido.getDetalles().stream()
                 .mapToDouble(d -> d.getCantidad() * d.getPrecioUnitario())
@@ -411,9 +419,7 @@ public class PedidoServiceImp implements PedidoService {
                 .orElseThrow(() -> new RuntimeException("Pedido no encontrado."));
 
         // 🔥 REGLA DE ORO: Solo se edita si está PENDIENTE
-        if (pedido.getEstado() != EstadoPedido.PENDIENTE) {
-            throw new IllegalStateException("Para modificar los productos, primero debes pasar el pedido a estado PENDIENTE.");
-        }
+        validarQueSePuedeEditar(pedido);
 
         boolean removido = pedido.getDetalles().removeIf(detalle -> detalle.getProducto().getId().equals(productoId));
 
@@ -438,9 +444,7 @@ public class PedidoServiceImp implements PedidoService {
                 .orElseThrow(() -> new RuntimeException("Pedido no encontrado."));
 
         // 🔥 REGLA DE ORO: Solo se edita si está PENDIENTE
-        if (pedido.getEstado() != EstadoPedido.PENDIENTE) {
-            throw new IllegalStateException("Para modificar los productos, primero debes pasar el pedido a estado PENDIENTE.");
-        }
+        validarQueSePuedeEditar(pedido);
 
         pedido.getDetalles().stream()
                 .filter(detalle -> detalle.getProducto().getId().equals(productoId))
@@ -467,9 +471,7 @@ public class PedidoServiceImp implements PedidoService {
         }
 
         // 🔥 REGLA DE ORO: Solo se edita si está PENDIENTE
-        if (pedido.getEstado() != EstadoPedido.PENDIENTE) {
-            throw new IllegalStateException("Para modificar los productos, primero debes pasar el pedido a estado PENDIENTE.");
-        }
+        validarQueSePuedeEditar(pedido);
 
         Optional<DetallePedido> detalleExistente = pedido.getDetalles().stream()
                 .filter(d -> d.getProducto().getId().equals(productoId))
@@ -510,6 +512,7 @@ public class PedidoServiceImp implements PedidoService {
         dto.setCostoServicio(pedido.getCostoServicio() != null ? pedido.getCostoServicio() : 0.0);
         dto.setMetodoPago(pedido.getMetodoPago() != null ? pedido.getMetodoPago().name() : "EFECTIVO");
         dto.setFecha(pedido.getFechaPedido());
+        dto.setLinkDePago(pedido.linkDePagoVigente());
 
         // Si el pedido se hizo por caja, pasamos el ID
         if (pedido.getCajaId() != null) {

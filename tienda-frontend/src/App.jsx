@@ -26,9 +26,7 @@ import { Navbar } from './components/layout/Navbar';
 import { MobileNav } from './components/layout/MobileNav';
 import { Storefront } from './pages/store/Storefront'; 
 import { PantallaCheckout } from './pages/store/PantallaCheckout'; 
-import { PantallaPagoExito } from './pages/store/PantallaPagoExito';
-import { PantallaPagoFallo } from './pages/store/PantallaPagoFallo';
-import { PantallaPagoPendiente } from './pages/store/PantallaPagoPendiente';
+import { PantallaResultadoPago } from './pages/store/PantallaResultadoPago';
 import { PantallaPerfilProduct } from './pages/store/PantallaPerfilProduct';
 import { FavoritesProvider } from './context/FavoritesContext';
 import { CartProvider } from './context/CartContext';
@@ -166,9 +164,9 @@ function App() {
             <Route path="/recuperar-password" element={<PantallaRecuperarPassword />} />
             
             {/* Rutas de pagos para el cliente */}
-            <Route path="/pago/exito" element={<PantallaPagoExito />} />
-            <Route path="/pago/fallo" element={<PantallaPagoFallo />} />
-            <Route path="/pago/pendiente" element={<PantallaPagoPendiente />} />
+            <Route path="/pago/exito" element={<PantallaResultadoPago volvioDe="exito" />} />
+            <Route path="/pago/fallo" element={<PantallaResultadoPago volvioDe="fallo" />} />
+            <Route path="/pago/pendiente" element={<PantallaResultadoPago volvioDe="pendiente" />} />
 
             {/* Rutas legales */}
             <Route path="/politica-privacidad" element={<PoliticaPrivacidad />} />

@@ -75,7 +75,7 @@ curl -s http://127.0.0.1:8080/api/negocios/publico/datos?tiendaSlug=smisanperfum
 
 `docker-compose.yml` ya publica `8080` y `3307` solo en `127.0.0.1` y pasa `MP_WEBHOOK_URL`,
 `FRONTEND_URL` y `APP_BASE_DOMAIN`. Si el `docker-compose.yml` del VPS es distinto al del repo,
-copiá esos cambios a mano. `MP_ACCESS_TOKEN` y `SPRING_MAIL_*` se siguen configurando como hasta ahora.
+copiá esos cambios a mano. `SPRING_MAIL_*` se sigue configurando como hasta ahora.
 
 ## 2. Compilar el frontend (en tu PC, PowerShell)
 
@@ -177,8 +177,21 @@ No hace falta tocar DNS (registro `*`), Nginx ni el frontend.
 
 ## 6. Mercado Pago
 
-En el panel de Mercado Pago, la URL de notificaciones queda en
-`https://lumatosystem.com.ar/api/pagos/notificacion` (el backend la arma sola con `MP_WEBHOOK_URL`).
+Cada tienda cobra en su propia cuenta: se activa cargando su Access Token en `negocios.mp_access_token`.
+Sin token, la tienda no muestra Mercado Pago (no hay token global).
+
+```sql
+UPDATE negocios SET mp_access_token = 'ACCESS_TOKEN_DE_LA_TIENDA' WHERE slug = 'slug-de-la-tienda';
+-- Para desactivarlo: SET mp_access_token = NULL
+```
+
+La URL de avisos va en cada link de pago (la arma el backend con `MP_WEBHOOK_URL`): no hay que cargarla en el
+panel de Mercado Pago. El link vence a los 30 minutos; pasados 35, el pedido se cancela solo si Mercado Pago
+confirma que no se pagó.
+
+En local no llegan los avisos: el pago se confirma cuando el cliente vuelve a la tienda. Para probarlos hace
+falta un túnel https y `MP_WEBHOOK_URL` apuntando a él.
+
 El comprador vuelve a `https://<slug>.lumatosystem.com.ar/pago/exito|fallo|pendiente`.
 
 ## Checklist

@@ -350,6 +350,14 @@ export const traerBoletasAgrupadas = async (page = 0, size = 20, tipo = '', fech
     return { content: [], totalPages: 0, number: 0, totalElements: 0 };
   }
 };
+// Le pide al backend que confirme con Mercado Pago si el pedido se pagó
+export const verificarPago = async (pedidoId, paymentId) => {
+  const query = paymentId ? `?paymentId=${encodeURIComponent(paymentId)}` : '';
+  const res = await fetchConToken(`/pagos/pedidos/${encodeURIComponent(pedidoId)}/verificar${query}`, { method: 'POST' });
+  if (!res.ok) throw new Error('No se pudo verificar el pago');
+  return res.json();
+};
+
 export const traerMisPedidos = async (pagina = 0, size = 5) => {
   try {
     const res = await fetchConToken(`/pedidos/mis-pedidos?page=${pagina}&size=${size}`);

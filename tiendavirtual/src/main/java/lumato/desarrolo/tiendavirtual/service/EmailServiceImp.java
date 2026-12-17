@@ -2,6 +2,7 @@ package lumato.desarrolo.tiendavirtual.service;
 
 import lumato.desarrolo.tiendavirtual.model.DetallePedido;
 import lumato.desarrolo.tiendavirtual.model.Pedido;
+import lumato.desarrolo.tiendavirtual.model.enums.EstadoPedido;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.SimpleMailMessage;
@@ -68,7 +69,11 @@ public class EmailServiceImp implements EmailService {
                     .append(" ($").append(detalle.getPrecioUnitario()).append(" c/u)\n");
         }
 
-        texto.append("\nTOTAL A COBRAR: $").append(pedido.getTotal()).append("\n");
+        boolean yaPagado = pedido.getEstado() == EstadoPedido.PAGADO;
+        texto.append(yaPagado ? "\nTOTAL YA PAGADO: $" : "\nTOTAL A COBRAR: $").append(pedido.getTotal()).append("\n");
+        if (pedido.getAlertaPago() != null) {
+            texto.append("\nATENCIÓN: ").append(pedido.getAlertaPago()).append("\n");
+        }
         texto.append("\nPor favor, ingresá a tu Panel de Administración para preparar el pedido.");
 
         mensaje.setText(texto.toString());

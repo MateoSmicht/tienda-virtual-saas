@@ -1,8 +1,14 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { traerMisPedidos, traerDatosPublicosTienda } from "../../services/api";
+import { traerMisPedidos, traerDatosPublicosTienda, verificarPago } from "../../services/api";
 import { obtenerSlugDelHost } from '../../utils/dominio';
 import { linkWhatsapp } from '../../utils/telefono';
+
+const AVISOS_PAGO = {
+    PAGADO: '¡Pago confirmado! Ya avisamos al local para que prepare tu pedido.',
+    PENDIENTE: 'Mercado Pago está procesando tu pago. No hace falta que pagues de nuevo.',
+    EN_REVISION: 'Recibimos tu pago. El local tiene que revisar un detalle antes de preparar el pedido.',
+};
 
 export const PantallaMisPedidos = ({ tiendaSlug }) => {
     // Slug efectivo
@@ -52,6 +58,40 @@ export const PantallaMisPedidos = ({ tiendaSlug }) => {
         };
         cargarTienda();
     }, [slugEfectivo]);
+
+    // Mientras haya pedidos esperando el pago, se consulta a Mercado Pago cada tanto y al volver a esta pestaña
+    const esperandoPago = misPedidos.filter(p => p.linkDePago).map(p => p.id).join(',');
+    useEffect(() => {
+        if (!esperandoPago) return;
+        let activo = true;
+        let consultando = false;
+
+        const consultar = async () => {
+            if (consultando || document.hidden) return;
+            consultando = true;
+            for (const id of esperandoPago.split(',').map(Number)) {
+                const pago = await verificarPago(id).catch(() => null);
+                if (!activo) return;
+                if (!pago || pago.linkDePago) continue; // sin respuesta o todavía sin pagar
+                setMisPedidos(actuales => actuales.map(p => (p.id !== id ? p : {
+                    ...p,
+                    linkDePago: null,
+                    estado: ['PAGADO', 'CANCELADO'].includes(pago.situacion) ? pago.situacion : p.estado,
+                    avisoPago: AVISOS_PAGO[pago.situacion],
+                })));
+            }
+            consultando = false;
+        };
+
+        consultar();
+        const intervalo = setInterval(consultar, 8000);
+        document.addEventListener('visibilitychange', consultar);
+        return () => {
+            activo = false;
+            clearInterval(intervalo);
+            document.removeEventListener('visibilitychange', consultar);
+        };
+    }, [esperandoPago]);
 
     const copiarAlPortapapeles = (texto, campo) => {
         if (!texto) return;
@@ -160,6 +200,15 @@ export const PantallaMisPedidos = ({ tiendaSlug }) => {
                             return (
                                 <div key={pedido.id} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 md:p-6 shadow-sm flex flex-col gap-4 transition-all hover:border-primary/30">
                                     
+                                    {pedido.avisoPago && (
+                                        <p role="status" className={`flex items-center gap-2 p-3 rounded-xl text-sm font-bold ${pedido.estado === 'PAGADO'
+                                            ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400'
+                                            : 'bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-400'}`}>
+                                            <span className="material-symbols-outlined text-xl">{pedido.estado === 'PAGADO' ? 'check_circle' : 'schedule'}</span>
+                                            {pedido.avisoPago}
+                                        </p>
+                                    )}
+
                                     {/* Cabecera del Pedido */}
                                     <div className="flex flex-wrap justify-between items-start gap-4 cursor-pointer" onClick={() => toggleDetalle(pedido.id)}>
                                         <div>
@@ -252,6 +301,17 @@ export const PantallaMisPedidos = ({ tiendaSlug }) => {
                                                         Método de pago: <strong className="text-slate-700 dark:text-slate-300">{pedido.metodoPago?.replace('_', ' ')}</strong>
                                                     </p>
                                                 </div>
+
+                                                {/* El link viene solo mientras el pedido se pueda pagar */}
+                                                {pedido.linkDePago && (
+                                                    <a
+                                                        href={pedido.linkDePago}
+                                                        className="w-full bg-primary hover:brightness-105 text-white py-3 px-4 rounded-xl font-bold flex items-center justify-center gap-2 text-sm shadow-md shadow-primary/20 transition-all"
+                                                    >
+                                                        <span className="material-symbols-outlined text-lg">credit_card</span>
+                                                        Pagar ahora con Mercado Pago
+                                                    </a>
+                                                )}
 
                                                 {/* BLOQUE ESPECIAL SI ES TRANSFERENCIA PENDIENTE */}
                                                 {pedido.metodoPago === 'TRANSFERENCIA' && pedido.estado?.toUpperCase() === 'PENDIENTE' && (

@@ -37,11 +37,8 @@ Actualizar las credenciales en el archivo src/main/resources/application.propert
         spring.datasource.password=TU_CONTRASEÑA
 
 -Variables de Entorno necesarias:
-Asegúrate de configurar tu token de Mercado Pago en las propiedades o como variable de entorno:
+El token de Mercado Pago se carga por tienda, en la columna `mp_access_token` de la tabla `negocios`.
 
--Properties
-
-        mercadopago.access.token=TU_TEST_TOKEN
 3. **Ejecucion:**
 
         mvn spring-boot:run

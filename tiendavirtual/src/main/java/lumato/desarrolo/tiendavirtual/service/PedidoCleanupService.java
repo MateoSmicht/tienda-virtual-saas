@@ -5,38 +5,48 @@ import lumato.desarrolo.tiendavirtual.repository.PedidoRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import java.time.LocalDateTime;
-import java.util.List;
 
-import static lumato.desarrolo.tiendavirtual.model.enums.EstadoPedido.CANCELADO;
-import static lumato.desarrolo.tiendavirtual.model.enums.EstadoPedido.PENDIENTE;
-import static lumato.desarrolo.tiendavirtual.model.enums.MetodoPago.MERCADO_PAGO;
+import java.time.LocalDateTime;
 
 @Service
 public class PedidoCleanupService {
 
+    // Margen para quien empezó a pagar justo antes de que venciera el link
+    private static final int MARGEN_MINUTOS = 5;
+
     @Autowired
     private PedidoRepository pedidoRepository;
 
-    // Se ejecuta automáticamente cada 5 minutos
+    @Autowired
+    private MercadoPagoService mercadoPagoService;
+
+    // Cada 30 segundos le pregunta a MP por los pedidos que esperan el pago. Así se acreditan aunque el
+    // aviso no llegue (en local nunca llega) y el cliente cierre Mercado Pago sin volver a la tienda.
+    @Scheduled(initialDelayString = "${pagos.consulta.ms:30000}", fixedDelayString = "${pagos.consulta.ms:30000}")
+    public void confirmarPagosPendientes() {
+        for (Pedido pedido : pedidoRepository.buscarEsperandoPago(limite())) {
+            try {
+                mercadoPagoService.actualizarPago(pedido);
+            } catch (Exception e) {
+                System.err.println("No se pudo consultar el pago del pedido #" + pedido.getId() + ": " + e.getMessage());
+            }
+        }
+    }
+
+    private static LocalDateTime limite() {
+        return LocalDateTime.now().minusMinutes(MercadoPagoServiceImp.MINUTOS_PARA_PAGAR + MARGEN_MINUTOS);
+    }
+
+    // Cada 5 minutos revisa los pedidos web de Mercado Pago que vencieron sin pagarse
     @Scheduled(fixedRate = 300000)
-    @Transactional
     public void cancelarPedidosHuerfanos() {
-        LocalDateTime limite = LocalDateTime.now().minusMinutes(16);
-
-        // TAREA GLOBAL: Buscamos pedidos web abandonados (sin caja asignada)
-        List<Pedido> pedidosAbandonados = pedidoRepository
-                .findByEstadoAndMetodoPagoAndFechaPedidoBeforeAndCajaIdIsNull(PENDIENTE, MERCADO_PAGO, limite);
-
-        for (Pedido pedido : pedidosAbandonados) {
-
-            pedido.setEstado(CANCELADO);
-            pedidoRepository.save(pedido);
-
-            System.out.println("Sistema: Pedido WEB huérfano #" + pedido.getId() +
-                    " (Negocio: " + pedido.getNegocio().getNombre() +
-                    ") cancelado por timeout.");
+        for (Pedido pedido : pedidoRepository.buscarVencidosSinPago(limite())) {
+            try {
+                mercadoPagoService.resolverVencido(pedido);
+            } catch (Exception e) {
+                // Un pedido con problemas no frena a los demás
+                System.err.println("No se pudo resolver el pedido vencido #" + pedido.getId() + ": " + e.getMessage());
+            }
         }
     }
 }

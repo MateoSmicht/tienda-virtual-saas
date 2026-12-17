@@ -56,7 +56,7 @@ public class SecurityConfiguration {
                             .permitAll();
                     request.requestMatchers("/api/register", "/api/auth/login", "/api/auth/recuperar-password",
                             "/api/auth/reset-password", "/api/negocios/publico/**").permitAll();
-                    request.requestMatchers("/api/pagos/**").permitAll(); // Webhook y callbacks de Mercado Pago
+                    request.requestMatchers(HttpMethod.POST, "/api/pagos/notificacion").permitAll(); // Avisos de Mercado Pago
 
                     // 2. E-COMMERCE PÚBLICO (Cualquiera puede VER el catálogo sin ver costos ni proveedores)
                     request.requestMatchers(HttpMethod.GET, "/api/productos/publico/**").permitAll();

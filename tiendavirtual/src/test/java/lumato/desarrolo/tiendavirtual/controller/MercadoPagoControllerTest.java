@@ -88,4 +88,22 @@ class MercadoPagoControllerTest {
         // Verify: Aseguramos que el servicio NUNCA se llamó, evitando errores de null pointer en base de datos
         verify(mercadoPagoService, never()).procesarNotificacion(anyLong(), anyLong());
     }
+
+    @Test
+    void recibirNotificacion_DeMerchantOrder_SeIgnora() throws Exception {
+        mockMvc.perform(post("/api/pagos/notificacion?topic=merchant_order&id=111&negocioId=1")).andExpect(status().isOk());
+        verify(mercadoPagoService, never()).procesarNotificacion(anyLong(), anyLong());
+    }
+
+    @Test
+    void recibirNotificacion_ConDatosQueNoSonNumeros_SeIgnora() throws Exception {
+        mockMvc.perform(post("/api/pagos/notificacion?data.id=abc&negocioId=1")).andExpect(status().isOk());
+        verify(mercadoPagoService, never()).procesarNotificacion(anyLong(), anyLong());
+    }
+
+    @Test
+    void recibirNotificacion_SiFallaElProceso_Devuelve500ParaQueMPReintente() throws Exception {
+        org.mockito.Mockito.doThrow(new RuntimeException("base caída")).when(mercadoPagoService).procesarNotificacion(777L, 1L);
+        mockMvc.perform(post("/api/pagos/notificacion?data.id=777&negocioId=1")).andExpect(status().isInternalServerError());
+    }
 }

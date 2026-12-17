@@ -95,7 +95,7 @@ class PedidoServiceImpTest {
         pedidoGuardado.setTotal(10000.0);
         when(pedidoRepository.save(any(Pedido.class))).thenReturn(pedidoGuardado);
 
-        when(mercadoPagoService.crearLinkDePago(any(Pedido.class))).thenReturn("https://mercadopago.com/link-falso");
+        when(mercadoPagoService.crearLinkDePago(any(Pedido.class), any())).thenReturn("https://mercadopago.com/link-falso");
 
         // ACT
         PedidoResponseDTO response = pedidoService.procesarNuevaCompra(requestFalso, "Bearer token_falso");
@@ -106,7 +106,7 @@ class PedidoServiceImpTest {
         assertEquals("https://mercadopago.com/link-falso", response.getLinkDePago(), "Debe devolver el link de MP");
 
         verify(productoService, never()).descontarStock(anyLong(), anyInt());
-        verify(emailService, times(1)).enviarAvisoDeNuevoPedido(any(Pedido.class));
+        verify(emailService, never()).enviarAvisoDeNuevoPedido(any(Pedido.class)); // se avisa cuando paga
     }
 
     @Test
@@ -125,7 +125,7 @@ class PedidoServiceImpTest {
         assertTrue(ex.getMessage().contains("No hay stock suficiente"));
 
         verify(pedidoRepository, never()).save(any(Pedido.class));
-        verify(mercadoPagoService, never()).crearLinkDePago(any(Pedido.class));
+        verify(mercadoPagoService, never()).crearLinkDePago(any(Pedido.class), any());
     }
 
     @Test
