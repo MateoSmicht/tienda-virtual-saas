@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lumato System | Gestión y tienda online para tu comercio</title>
+  <meta name="description" content="Ventas y caja, stock con escáner, proveedores y tu propia tienda online con Mercado Pago, en un solo sistema. Sin comisiones por venta. Probalo 14 días gratis." />
+  <link rel="canonical" href="https://lumatosystem.com.ar/" />
+  <meta name="theme-color" content="#0B1220" />
+  <link rel="icon" type="image/png" href="/lumato/favicon.png" />
+  <link rel="apple-touch-icon" href="/lumato/apple-touch-icon.png" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://lumatosystem.com.ar/" />
+  <meta property="og:title" content="Lumato System: gestión y tienda online para tu comercio" />
+  <meta property="og:description" content="Ventas, stock, proveedores y tu tienda online con Mercado Pago, en un solo sistema. Probalo 14 días gratis." />
+  <meta property="og:image" content="https://lumatosystem.com.ar/lumato/compartir.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&display=block" rel="stylesheet" />
+  <script type="module" src="/src/landing/landing.js"></script>
+</head>
+
+<body class="bg-white text-lumato-negro font-display antialiased">
+
+  <!-- ===================== MENÚ ===================== -->
+  <header class="absolute inset-x-0 top-0 z-30">
+    <nav class="mx-auto flex max-w-6xl items-center justify-between px-5 py-4" aria-label="Principal">
+      <a href="/" class="flex items-center gap-2 text-white">
+        <img src="/lumato/icono.png" alt="" width="34" height="36" class="h-9 w-auto" />
+        <span class="text-lg font-extrabold tracking-wide">LUMATO <span class="font-semibold text-lumato-claro">SYSTEM</span></span>
+      </a>
+      <div class="flex items-center gap-1 sm:gap-6">
+        <a href="#funciones" class="hidden text-sm font-semibold text-slate-300 hover:text-white md:inline">Funciones</a>
+        <a href="#celular" class="hidden text-sm font-semibold text-slate-300 hover:text-white md:inline">Desde el celular</a>
+        <a href="#precios" class="hidden text-sm font-semibold text-slate-300 hover:text-white md:inline">Precios</a>
+        <a href="#preguntas" class="hidden text-sm font-semibold text-slate-300 hover:text-white md:inline">Preguntas</a>
+        <a href="/admin/login" class="rounded-lg border border-white/25 px-4 py-2 text-sm font-bold text-white hover:bg-white/10">Ingresar</a>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <!-- ===================== PORTADA ===================== -->
+    <section class="relative overflow-hidden bg-lumato-negro pb-16 pt-24 text-white sm:pt-28 lg:pb-24">
+      <div class="pointer-events-none absolute -right-40 -top-40 h-96 w-96 rounded-full bg-lumato-azul/30 blur-3xl"></div>
+      <div class="mx-auto grid max-w-6xl items-center gap-12 px-5 lg:grid-cols-2">
+        <div class="text-center lg:text-left">
+          <img src="/lumato/logo-oscuro.png" alt="Lumato System" width="482" height="517" class="mx-auto mb-6 h-36 w-auto sm:h-44 lg:hidden" />
+          <p class="mb-4 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-bold uppercase tracking-widest text-lumato-claro">
+            <span class="material-symbols-outlined text-base" aria-hidden="true">verified</span> Hecho en Argentina para comercios
+          </p>
+          <h1 class="text-4xl font-black leading-tight tracking-tight sm:text-5xl lg:text-6xl">
+            Ordená tu negocio y <span class="text-lumato-claro">empezá a vender online</span>
+          </h1>
+          <p class="mx-auto mt-5 max-w-xl text-lg text-slate-300 lg:mx-0">
+            Ventas y caja, stock con escáner, proveedores y tu propia tienda online con Mercado Pago, en un solo sistema.
+            Desde la compu o el celular, y sin comisiones por venta.
+          </p>
+          <div class="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center lg:justify-start">
+            <a data-whatsapp="general" href="https://wa.me/5491125942102" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-lumato-azul px-6 py-4 text-lg font-bold text-white shadow-lg shadow-lumato-azul/40 transition hover:bg-blue-600">
+              <span class="material-symbols-outlined" aria-hidden="true">chat</span> Probalo 14 días gratis
+            </a>
+            <a href="https://smisanperfumeria.lumatosystem.com.ar" target="_blank" rel="noopener" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-white/25 px-6 py-4 text-lg font-bold text-white transition hover:bg-white/10">
+              <span class="material-symbols-outlined" aria-hidden="true">storefront</span> Ver una tienda real
+            </a>
+          </div>
+          <p class="mt-4 text-sm text-slate-400">Sin tarjeta. Te acompañamos a cargar tu negocio.</p>
+        </div>
+
+        <!-- Ilustración del panel (datos de ejemplo) -->
+        <div class="relative mx-auto w-full max-w-md lg:max-w-none" aria-hidden="true">
+          <div class="rounded-2xl border border-white/10 bg-white p-4 text-lumato-negro shadow-2xl sm:p-5">
+            <div class="mb-4 flex items-center justify-between">
+              <p class="text-sm font-black">Panel de tu negocio</p>
+              <span class="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-700">Caja abierta</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <div class="rounded-xl bg-slate-50 p-3"><p class="text-[11px] font-semibold text-slate-500">Ventas hoy</p><p class="text-lg font-black">32</p></div>
+              <div class="rounded-xl bg-slate-50 p-3"><p class="text-[11px] font-semibold text-slate-500">Pedidos web</p><p class="text-lg font-black">7</p></div>
+              <div class="rounded-xl bg-red-50 p-3"><p class="text-[11px] font-semibold text-red-600">Poco stock</p><p class="text-lg font-black text-red-600">4</p></div>
+            </div>
+            <div class="mt-4 flex h-24 items-end gap-1.5 rounded-xl bg-slate-50 px-3 pb-3 pt-4">
+              <div class="h-[35%] flex-1 rounded-t bg-lumato-claro/40"></div>
+              <div class="h-[50%] flex-1 rounded-t bg-lumato-claro/40"></div>
+              <div class="h-[42%] flex-1 rounded-t bg-lumato-claro/40"></div>
+              <div class="h-[65%] flex-1 rounded-t bg-lumato-claro/40"></div>
+              <div class="h-[58%] flex-1 rounded-t bg-lumato-claro/40"></div>
+              <div class="h-[80%] flex-1 rounded-t bg-lumato-claro/60"></div>
+              <div class="h-full flex-1 rounded-t bg-lumato-azul"></div>
+            </div>
+            <ul class="mt-4 divide-y divide-slate-100 text-sm">
+              <li class="flex items-center justify-between py-2"><span class="font-semibold">Pedido web #128</span><span class="rounded bg-emerald-100 px-1.5 text-[11px] font-bold text-emerald-700">Pagado con Mercado Pago</span></li>
+              <li class="flex items-center justify-between py-2"><span class="font-semibold">Venta en mostrador #127</span><span class="text-slate-500">Efectivo</span></li>
+              <li class="flex items-center justify-between py-2"><span class="font-semibold">Aumento Distribuidora Norte</span><span class="font-bold text-lumato-azul">+8%</span></li>
+            </ul>
+          </div>
+          <div class="absolute -bottom-6 -left-3 hidden rounded-xl bg-lumato-azul px-4 py-3 text-white shadow-xl sm:block">
+            <p class="flex items-center gap-2 text-sm font-bold"><span class="material-symbols-outlined text-lg">barcode_scanner</span> Escaneá con el celular</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== PROBLEMAS ===================== -->
+    <section class="bg-slate-50 py-16 sm:py-20">
+      <div class="mx-auto max-w-6xl px-5">
+        <h2 class="mx-auto max-w-2xl text-center text-3xl font-black tracking-tight sm:text-4xl">¿Te pasa alguna de estas?</h2>
+        <div class="mt-10 grid gap-4 md:grid-cols-3">
+          <div class="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+            <span class="material-symbols-outlined text-3xl text-red-500" aria-hidden="true">inventory_2</span>
+            <h3 class="mt-3 text-lg font-bold">No sabés cuánto stock tenés</h3>
+            <p class="mt-2 text-slate-600">Te enterás de que algo se terminó cuando un cliente te lo pide.</p>
+          </div>
+          <div class="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+            <span class="material-symbols-outlined text-3xl text-amber-500" aria-hidden="true">trending_up</span>
+            <h3 class="mt-3 text-lg font-bold">Cada aumento es una tarde perdida</h3>
+            <p class="mt-2 text-slate-600">Llega la lista nueva del proveedor y hay que cambiar los precios uno por uno.</p>
+          </div>
+          <div class="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+            <span class="material-symbols-outlined text-3xl text-lumato-azul" aria-hidden="true">shopping_cart</span>
+            <h3 class="mt-3 text-lg font-bold">Querés vender online y no sabés cómo</h3>
+            <p class="mt-2 text-slate-600">Armar una tienda, cobrar y que el stock coincida con el del local parece imposible.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== FUNCIONES ===================== -->
+    <section id="funciones" class="scroll-mt-4 py-16 sm:py-20">
+      <div class="mx-auto max-w-6xl px-5">
+        <p class="text-center text-sm font-bold uppercase tracking-widest text-lumato-azul">Funciones</p>
+        <h2 class="mx-auto mt-2 max-w-2xl text-center text-3xl font-black tracking-tight sm:text-4xl">Todo tu negocio en un solo lugar</h2>
+        <div class="mt-10 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+          <div>
+            <span class="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-lumato-azul"><span class="material-symbols-outlined" aria-hidden="true">point_of_sale</span></span>
+            <h3 class="mt-4 text-lg font-bold">Ventas y caja</h3>
+            <p class="mt-1 text-slate-600">Vendé en el mostrador, abrí y cerrá la caja, y mirá cuánto vendiste en el día.</p>
+          </div>
+          <div>
+            <span class="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-lumato-azul"><span class="material-symbols-outlined" aria-hidden="true">barcode_scanner</span></span>
+            <h3 class="mt-4 text-lg font-bold">Stock con escáner</h3>
+            <p class="mt-1 text-slate-600">Cargá la mercadería escaneando el código de barras con la cámara del celular.</p>
+          </div>
+          <div>
+            <span class="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-lumato-azul"><span class="material-symbols-outlined" aria-hidden="true">local_shipping</span></span>
+            <h3 class="mt-4 text-lg font-bold">Proveedores y aumentos</h3>
+            <p class="mt-1 text-slate-600">Cada producto queda asociado a su proveedor. Si te aumenta, actualizás todo de una vez.</p>
+          </div>
+          <div>
+            <span class="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-lumato-azul"><span class="material-symbols-outlined" aria-hidden="true">sell</span></span>
+            <h3 class="mt-4 text-lg font-bold">Ofertas sin errores</h3>
+            <p class="mt-1 text-slate-600">Antes de aplicar un descuento ves el precio final, y te avisa si queda por debajo del costo.</p>
+          </div>
+          <div>
+            <span class="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-lumato-azul"><span class="material-symbols-outlined" aria-hidden="true">monitoring</span></span>
+            <h3 class="mt-4 text-lg font-bold">Estadísticas</h3>
+            <p class="mt-1 text-slate-600">Qué se vende más, cuánto ganás por producto y cómo te va mes a mes.</p>
+          </div>
+          <div>
+            <span class="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-lumato-azul"><span class="material-symbols-outlined" aria-hidden="true">group</span></span>
+            <h3 class="mt-4 text-lg font-bold">Clientes y usuarios</h3>
+            <p class="mt-1 text-slate-600">Tu lista de clientes y cuentas para tu equipo, cada uno con su usuario.</p>
+          </div>
+        </div>
+
+        <!-- Destacado: aumento con vista previa (datos de ejemplo) -->
+        <div class="mt-16 grid items-center gap-10 rounded-3xl bg-slate-50 p-6 ring-1 ring-slate-200 sm:p-10 lg:grid-cols-2">
+          <div>
+            <h3 class="text-2xl font-black tracking-tight sm:text-3xl">Un aumento del proveedor, resuelto en un minuto</h3>
+            <p class="mt-3 text-slate-600">Cargás la boleta y los productos quedan asociados a ese proveedor. Cuando te pasa un aumento, ponés el porcentaje y ves cómo quedan el costo, el precio y tu margen antes de confirmar.</p>
+            <ul class="mt-5 space-y-2 text-slate-700">
+              <li class="flex gap-2"><span class="material-symbols-outlined text-lumato-azul" aria-hidden="true">check_circle</span> Elegís si aumentar costo, precio o los dos</li>
+              <li class="flex gap-2"><span class="material-symbols-outlined text-lumato-azul" aria-hidden="true">check_circle</span> Redondeo a $10, $50 o $100</li>
+              <li class="flex gap-2"><span class="material-symbols-outlined text-lumato-azul" aria-hidden="true">check_circle</span> Queda registrado cada aumento</li>
+            </ul>
+          </div>
+          <div class="rounded-2xl bg-white p-4 shadow-xl ring-1 ring-slate-200" aria-hidden="true">
+            <div class="mb-3 flex items-center justify-between">
+              <p class="font-black">Aumento de Distribuidora Norte</p>
+              <span class="rounded-lg bg-blue-50 px-2 py-1 text-lg font-black text-lumato-azul">+7%</span>
+            </div>
+            <table class="w-full text-left text-sm">
+              <thead class="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <tr><th class="py-2">Producto</th><th class="py-2 text-right">Precio</th><th class="py-2 text-right">Margen</th></tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <tr><td class="py-2 font-semibold">Shampoo 340 ml</td><td class="py-2 text-right"><span class="mr-1 text-xs text-slate-400 line-through">$2.490</span><span class="font-bold text-lumato-azul">$2.700</span></td><td class="py-2 text-right font-bold">68%</td></tr>
+                <tr><td class="py-2 font-semibold">Jabón x3</td><td class="py-2 text-right"><span class="mr-1 text-xs text-slate-400 line-through">$3.290</span><span class="font-bold text-lumato-azul">$3.550</span></td><td class="py-2 text-right font-bold">66%</td></tr>
+                <tr><td class="py-2 font-semibold">Lavandina 1 L</td><td class="py-2 text-right"><span class="mr-1 text-xs text-slate-400 line-through">$950</span><span class="font-bold text-lumato-azul">$1.050</span></td><td class="py-2 text-right font-bold">9%</td></tr>
+              </tbody>
+            </table>
+            <p class="mt-3 rounded-xl bg-lumato-azul py-3 text-center font-bold text-white">Aplicar aumento a 3 productos</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== DESDE EL CELULAR ===================== -->
+    <section id="celular" class="scroll-mt-4 bg-slate-50 py-16 sm:py-20">
+      <div class="mx-auto grid max-w-6xl items-center gap-12 px-5 lg:grid-cols-2">
+        <div class="min-w-0">
+          <p class="text-sm font-bold uppercase tracking-widest text-lumato-azul">Desde el celular</p>
+          <h2 class="mt-2 text-3xl font-black tracking-tight sm:text-4xl">Tu negocio en el bolsillo</h2>
+          <p class="mt-4 text-lg text-slate-600">No hace falta estar en la computadora del local. Abrís Lumato en el navegador del celular y tenés todo a mano.</p>
+          <ul class="mt-8 space-y-6">
+            <li class="flex gap-4">
+              <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-lumato-azul text-white"><span class="material-symbols-outlined" aria-hidden="true">shopping_basket</span></span>
+              <div>
+                <h3 class="text-lg font-bold">Cargá la compra mientras recorrés el mayorista</h3>
+                <p class="mt-1 text-slate-600">Escaneás cada producto que ponés en el changuito, anotás cantidad y costo, y al terminar la guardás como boleta del proveedor. Llegás al local con el stock ya cargado.</p>
+              </div>
+            </li>
+            <li class="flex gap-4">
+              <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-lumato-azul text-white"><span class="material-symbols-outlined" aria-hidden="true">barcode_scanner</span></span>
+              <div>
+                <h3 class="text-lg font-bold">Precio y stock al instante</h3>
+                <p class="mt-1 text-slate-600">Escaneás el código con la cámara y ves a cuánto lo vendés, cuánto te costó y cuántos te quedan. Ideal para decidir qué comprar sin adivinar.</p>
+              </div>
+            </li>
+            <li class="flex gap-4">
+              <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-lumato-azul text-white"><span class="material-symbols-outlined" aria-hidden="true">notifications_active</span></span>
+              <div>
+                <h3 class="text-lg font-bold">Ventas y pedidos donde estés</h3>
+                <p class="mt-1 text-slate-600">Mirá cuánto se vendió hoy y respondé los pedidos de tu tienda online aunque no estés en el local.</p>
+              </div>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Ilustración: escaneo en el mayorista (datos de ejemplo) -->
+        <div class="flex justify-center" aria-hidden="true">
+          <div class="w-72 rounded-[2.5rem] border-[10px] border-lumato-negro bg-white p-4 text-lumato-negro shadow-2xl">
+            <div class="mx-auto mb-4 h-1.5 w-16 rounded-full bg-slate-200"></div>
+            <div class="flex h-28 items-center justify-center rounded-2xl bg-lumato-negro">
+              <div class="relative h-16 w-44 rounded-lg border-2 border-lumato-claro">
+                <div class="absolute inset-x-2 top-1/2 h-0.5 bg-red-500"></div>
+                <span class="material-symbols-outlined absolute inset-0 m-auto h-fit w-fit text-5xl text-white/70">barcode</span>
+              </div>
+            </div>
+            <div class="mt-4 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200">
+              <p class="font-black">Shampoo 340 ml</p>
+              <div class="mt-2 grid grid-cols-3 gap-2 text-center">
+                <div><p class="text-[11px] font-semibold text-slate-500">Precio</p><p class="font-black text-lumato-azul">$2.700</p></div>
+                <div><p class="text-[11px] font-semibold text-slate-500">Costo</p><p class="font-black">$1.605</p></div>
+                <div><p class="text-[11px] font-semibold text-slate-500">Stock</p><p class="font-black text-red-600">2</p></div>
+              </div>
+            </div>
+            <div class="mt-3 rounded-2xl bg-blue-50 p-3">
+              <p class="text-xs font-bold uppercase tracking-wider text-lumato-azul">Compra en curso</p>
+              <ul class="mt-2 space-y-1.5 text-sm">
+                <li class="flex justify-between"><span>Shampoo 340 ml</span><span class="font-bold">x12</span></li>
+                <li class="flex justify-between"><span>Jabón x3</span><span class="font-bold">x6</span></li>
+                <li class="flex justify-between"><span>Lavandina 1 L</span><span class="font-bold">x24</span></li>
+              </ul>
+            </div>
+            <p class="mt-3 rounded-xl bg-lumato-azul py-2.5 text-center text-sm font-bold text-white">Guardar boleta del proveedor</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== TIENDA ONLINE ===================== -->
+    <section class="bg-lumato-negro py-16 text-white sm:py-20">
+      <div class="mx-auto grid max-w-6xl items-center gap-12 px-5 lg:grid-cols-2">
+        <div class="order-2 flex justify-center lg:order-1" aria-hidden="true">
+          <div class="w-64 rounded-[2.5rem] border-[10px] border-slate-800 bg-white p-3 text-lumato-negro shadow-2xl">
+            <div class="mx-auto mb-3 h-1.5 w-16 rounded-full bg-slate-200"></div>
+            <p class="text-center text-xs font-bold text-slate-400">tutienda.lumatosystem.com.ar</p>
+            <div class="mt-3 h-24 rounded-xl bg-gradient-to-br from-lumato-azul to-lumato-claro p-3 text-white">
+              <p class="text-xs font-bold opacity-80">Nueva temporada</p>
+              <p class="text-lg font-black leading-tight">Hasta 20% off</p>
+            </div>
+            <div class="mt-3 grid grid-cols-2 gap-2">
+              <div class="rounded-xl bg-slate-50 p-2"><div class="h-16 rounded-lg bg-slate-200"></div><p class="mt-1 text-[11px] font-bold">Perfume 100 ml</p><p class="text-xs font-black text-lumato-azul">$24.900</p></div>
+              <div class="rounded-xl bg-slate-50 p-2"><div class="h-16 rounded-lg bg-slate-200"></div><p class="mt-1 text-[11px] font-bold">Crema corporal</p><p class="text-xs font-black text-lumato-azul">$8.500</p></div>
+            </div>
+            <p class="mt-3 rounded-xl bg-lumato-azul py-2.5 text-center text-sm font-bold text-white">Pagar con Mercado Pago</p>
+          </div>
+        </div>
+        <div class="order-1 min-w-0 lg:order-2">
+          <p class="text-sm font-bold uppercase tracking-widest text-lumato-claro">Plan Online</p>
+          <h2 class="mt-2 text-3xl font-black tracking-tight sm:text-4xl">Tu tienda online, conectada a tu local</h2>
+          <p class="mt-4 text-lg text-slate-300">Los mismos productos y el mismo stock del local, publicados en tu propia tienda. Lo que se vende online se descuenta solo.</p>
+          <ul class="mt-6 space-y-3 text-slate-200">
+            <li class="flex gap-3"><span class="material-symbols-outlined text-lumato-claro" aria-hidden="true">link</span> <span class="min-w-0">Tu dirección propia: <strong class="block font-bold text-white">tutienda.lumatosystem.com.ar</strong></span></li>
+            <li class="flex gap-3"><span class="material-symbols-outlined text-lumato-claro" aria-hidden="true">payments</span> Cobrás con Mercado Pago, directo en tu cuenta</li>
+            <li class="flex gap-3"><span class="material-symbols-outlined text-lumato-claro" aria-hidden="true">chat</span> Avisás a tus clientes por WhatsApp con un clic</li>
+            <li class="flex gap-3"><span class="material-symbols-outlined text-lumato-claro" aria-hidden="true">smartphone</span> Pensada para comprar desde el celular</li>
+            <li class="flex gap-3"><span class="material-symbols-outlined text-lumato-claro" aria-hidden="true">percent</span> Lumato no cobra comisión por tus ventas</li>
+          </ul>
+          <div class="mt-8 flex flex-col gap-3 sm:flex-row">
+            <a data-whatsapp="tienda" href="https://wa.me/5491125942102" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-lumato-azul px-6 py-3 font-bold text-white transition hover:bg-blue-600">
+              <span class="material-symbols-outlined" aria-hidden="true">storefront</span> Quiero mi tienda online
+            </a>
+            <a href="https://smisanperfumeria.lumatosystem.com.ar" target="_blank" rel="noopener" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-white/25 px-6 py-3 font-bold text-white transition hover:bg-white/10">
+              Ver una tienda real <span class="material-symbols-outlined text-lg" aria-hidden="true">arrow_outward</span>
+            </a>
+          </div>
+          <p class="mt-3 text-sm text-slate-400">La tienda se arma al contratar el plan Online: el setup incluye diseñarla y conectar tu Mercado Pago.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== CASO REAL ===================== -->
+    <section class="py-16 sm:py-20">
+      <div class="mx-auto max-w-4xl px-5">
+        <div class="flex flex-col items-center gap-6 rounded-3xl bg-gradient-to-br from-blue-50 to-white p-8 text-center ring-1 ring-blue-100 sm:flex-row sm:text-left">
+          <img src="/logos/smisan-negro.jpg" alt="Logo de Smisan Perfumería" width="96" height="96" class="h-24 w-24 shrink-0 rounded-2xl object-cover shadow-md" loading="lazy" />
+          <div>
+            <p class="text-sm font-bold uppercase tracking-widest text-lumato-azul">Caso real</p>
+            <h2 class="mt-1 text-2xl font-black tracking-tight">Smisan Perfumería</h2>
+            <p class="mt-2 text-slate-600">Gestiona su local y vende online con Lumato: stock, caja, proveedores y su tienda con Mercado Pago.</p>
+            <a href="https://smisanperfumeria.lumatosystem.com.ar" target="_blank" rel="noopener" class="mt-4 inline-flex items-center gap-1 font-bold text-lumato-azul hover:underline">
+              Ver su tienda <span class="material-symbols-outlined text-lg" aria-hidden="true">arrow_outward</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== PRECIOS ===================== -->
+    <section id="precios" class="scroll-mt-4 bg-slate-50 py-16 sm:py-20">
+      <div class="mx-auto max-w-6xl px-5">
+        <p class="text-center text-sm font-bold uppercase tracking-widest text-lumato-azul">Precios</p>
+        <h2 class="mx-auto mt-2 max-w-2xl text-center text-3xl font-black tracking-tight sm:text-4xl">Elegí el plan para tu negocio</h2>
+        <p class="mx-auto mt-3 max-w-xl text-center text-slate-600">Probá el panel 14 días gratis, sin tarjeta. La tienda online se activa al contratar el plan Online.</p>
+
+        <div class="mt-8 flex justify-center">
+          <div class="inline-flex rounded-xl bg-white p-1 shadow-sm ring-1 ring-slate-200" role="group" aria-label="Forma de pago">
+            <button type="button" data-periodo="mensual" aria-pressed="true" class="rounded-lg px-5 py-2 text-sm font-bold transition aria-pressed:bg-lumato-negro aria-pressed:text-white">Mensual</button>
+            <button type="button" data-periodo="anual" aria-pressed="false" class="rounded-lg px-5 py-2 text-sm font-bold transition aria-pressed:bg-lumato-negro aria-pressed:text-white">Anual <span class="ml-1 rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] text-emerald-700">2 meses gratis</span></button>
+          </div>
+        </div>
+
+        <div class="mt-10 grid gap-6 lg:grid-cols-3">
+          <!-- GESTIÓN -->
+          <article class="flex flex-col rounded-3xl bg-white p-7 shadow-sm ring-1 ring-slate-200">
+            <h3 class="text-xl font-black">Gestión</h3>
+            <p class="mt-1 text-sm text-slate-500">Para ordenar el local.</p>
+            <p class="mt-5"><span class="text-4xl font-black" data-precio-mensual="USD 25" data-precio-anual="USD 250">USD 25</span> <span class="text-slate-500" data-sufijo>/ mes</span></p>
+            <p class="mt-1 hidden text-sm font-semibold text-emerald-600" data-equivale="250"></p>
+            <p class="mt-1 text-sm text-slate-500" data-setup="50">Setup único: USD 50</p>
+            <ul class="mt-6 flex-1 space-y-2.5 text-slate-700">
+              <li class="flex gap-2"><span class="material-symbols-outlined text-lumato-azul" aria-hidden="true">check</span> Ventas y caja</li>
+              <li class="flex gap-2"><span class="material-symbols-outlined text-lumato-azul" aria-hidden="true">check</span> Stock con escáner del celular</li>
+              <li class="flex gap-2"><span class="material-symbols-outlined text-lumato-azul" aria-hidden="true">check</span> Productos y categorías</li>
+              <li class="flex gap-2"><span class="material-symbols-outlined text-lumato-azul" aria-hidden="true">check</span> Proveedores y aumentos masivos</li>
+              <li class="flex gap-2"><span class="material-symbols-outlined text-lumato-azul" aria-hidden="true">check</span> Clientes</li>
+              <li class="flex gap-2"><span class="material-symbols-outlined text-lumato-azul" aria-hidden="true">check</span> Estadísticas básicas</li>
+              <li class="flex gap-2"><span class="material-symbols-outlined text-lumato-azul" aria-hidden="true">check</span> 2 usuarios</li>
+              <li class="flex gap-2"><span class="material-symbols-outlined text-lumato-azul" aria-hidden="true">check</span> Soporte por WhatsApp</li>
+            </ul>
+            <a data-whatsapp="Gestión" href="https://wa.me/5491125942102" class="mt-8 rounded-xl border-2 border-lumato-negro py-3 text-center font-bold transition hover:bg-lumato-negro hover:text-white">Probar 14 días gratis</a>
+          </article>
+
+          <!-- COMERCIO -->
+          <article class="flex flex-col rounded-3xl bg-white p-7 shadow-sm ring-1 ring-slate-200">
+            <h3 class="text-xl font-black">Comercio</h3>
+            <p class="mt-1 text-sm text-slate-500">Para vender más en el local.</p>
+            <p class="mt-5"><span class="text-4xl font-black" data-precio-mensual="USD 40" data-precio-anual="USD 400">USD 40</span> <span class="text-slate-500" data-sufijo>/ mes</span></p>
+            <p class="mt-1 hidden text-sm font-semibold text-emerald-600" data-equivale="400"></p>
+            <p class="mt-1 text-sm text-slate-500" data-setup="80">Setup único: USD 80</p>
+            <p class="mt-6 text-sm font-bold text-slate-500">Todo lo de Gestión, más:</p>
+            <ul class="mt-2.5 flex-1 space-y-2.5 text-slate-700">
+              <li class="flex gap-2"><span class="material-symbols-outlined text-lumato-azul" aria-hidden="true">check</span> Ofertas con vista previa</li>
+              <li class="flex gap-2"><span class="material-symbols-outlined text-lumato-azul" aria-hidden="true">check</span> Estadísticas completas</li>
+              <li class="flex gap-2"><span class="material-symbols-outlined text-lumato-azul" aria-hidden="true">check</span> 5 usuarios</li>
+            </ul>
+            <a data-whatsapp="Comercio" href="https://wa.me/5491125942102" class="mt-8 rounded-xl border-2 border-lumato-negro py-3 text-center font-bold transition hover:bg-lumato-negro hover:text-white">Probar 14 días gratis</a>
+          </article>
+
+          <!-- ONLINE (recomendado) -->
+          <article class="relative flex flex-col rounded-3xl bg-lumato-negro p-7 text-white shadow-xl ring-2 ring-lumato-azul">
+            <span class="absolute -top-3 left-7 rounded-full bg-lumato-azul px-3 py-1 text-xs font-bold uppercase tracking-wider">Recomendado</span>
+            <h3 class="text-xl font-black">Online</h3>
+            <p class="mt-1 text-sm text-slate-400">Para vender en el local y en internet.</p>
+            <p class="mt-5"><span class="text-4xl font-black" data-precio-mensual="USD 60" data-precio-anual="USD 600">USD 60</span> <span class="text-slate-400" data-sufijo>/ mes</span></p>
+            <p class="mt-1 hidden text-sm font-semibold text-emerald-400" data-equivale="600"></p>
+            <p class="mt-1 text-sm text-slate-400" data-setup="120">Setup único: USD 120</p>
+            <p class="mt-6 text-sm font-bold text-slate-400">Todo lo de Comercio, más:</p>
+            <ul class="mt-2.5 flex-1 space-y-2.5 text-slate-200">
+              <li class="flex gap-2"><span class="material-symbols-outlined text-lumato-claro" aria-hidden="true">check</span> Tu tienda online propia</li>
+              <li class="flex gap-2"><span class="material-symbols-outlined text-lumato-claro" aria-hidden="true">check</span> Cobro con Mercado Pago en tu cuenta</li>
+              <li class="flex gap-2"><span class="material-symbols-outlined text-lumato-claro" aria-hidden="true">check</span> Pedidos y avisos por WhatsApp</li>
+              <li class="flex gap-2"><span class="material-symbols-outlined text-lumato-claro" aria-hidden="true">check</span> Google Analytics de tu tienda</li>
+              <li class="flex gap-2"><span class="material-symbols-outlined text-lumato-claro" aria-hidden="true">check</span> 10 usuarios</li>
+              <li class="flex gap-2"><span class="material-symbols-outlined text-lumato-claro" aria-hidden="true">check</span> Soporte prioritario</li>
+            </ul>
+            <a data-whatsapp="tienda" href="https://wa.me/5491125942102" class="mt-8 rounded-xl bg-lumato-azul py-3 text-center font-bold transition hover:bg-blue-600">Quiero mi tienda online</a>
+          </article>
+        </div>
+
+        <p class="mx-auto mt-8 max-w-2xl text-center text-sm text-slate-500">
+          Precios en dólares estadounidenses. El setup es un pago único al contratar: incluye crear tu sistema, logo y colores, categorías, conectar Mercado Pago y una capacitación.
+          <span data-nota-anual class="hidden">Pagando el año, el setup está bonificado.</span>
+          La carga de tus productos por nuestra parte se cotiza aparte.
+        </p>
+      </div>
+    </section>
+
+    <!-- ===================== PRÓXIMAMENTE ===================== -->
+    <section class="py-16 sm:py-20">
+      <div class="mx-auto max-w-6xl px-5">
+        <p class="text-center text-sm font-bold uppercase tracking-widest text-lumato-azul">Próximamente</p>
+        <h2 class="mx-auto mt-2 max-w-2xl text-center text-3xl font-black tracking-tight sm:text-4xl">Lo que estamos sumando</h2>
+        <p class="mx-auto mt-3 max-w-xl text-center text-slate-600">Lumato se actualiza todo el tiempo, para todos los planes.</p>
+        <div class="mt-10 grid gap-4 md:grid-cols-3">
+          <div class="rounded-2xl border border-dashed border-slate-300 p-6">
+            <span class="material-symbols-outlined text-3xl text-slate-400" aria-hidden="true">receipt_long</span>
+            <h3 class="mt-3 text-lg font-bold">Factura electrónica</h3>
+            <p class="mt-1 text-slate-600">Emitir tus facturas de ARCA desde la caja.</p>
+          </div>
+          <div class="rounded-2xl border border-dashed border-slate-300 p-6">
+            <span class="material-symbols-outlined text-3xl text-slate-400" aria-hidden="true">upload_file</span>
+            <h3 class="mt-3 text-lg font-bold">Importar desde Excel</h3>
+            <p class="mt-1 text-slate-600">Pasar todos tus productos de una vez desde una planilla.</p>
+          </div>
+          <div class="rounded-2xl border border-dashed border-slate-300 p-6">
+            <span class="material-symbols-outlined text-3xl text-slate-400" aria-hidden="true">language</span>
+            <h3 class="mt-3 text-lg font-bold">Dominio propio</h3>
+            <p class="mt-1 text-slate-600">Tu tienda en tu propia dirección, como tutienda.com.ar.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== CÓMO EMPEZAR ===================== -->
+    <section class="bg-slate-50 py-16 sm:py-20">
+      <div class="mx-auto max-w-6xl px-5">
+        <h2 class="text-center text-3xl font-black tracking-tight sm:text-4xl">Empezar es simple</h2>
+        <ol class="mt-10 grid gap-6 md:grid-cols-3">
+          <li class="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+            <span class="flex h-10 w-10 items-center justify-center rounded-full bg-lumato-azul font-black text-white">1</span>
+            <h3 class="mt-4 text-lg font-bold">Escribinos por WhatsApp</h3>
+            <p class="mt-1 text-slate-600">Nos contás qué vendés y cómo trabajás hoy.</p>
+          </li>
+          <li class="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+            <span class="flex h-10 w-10 items-center justify-center rounded-full bg-lumato-azul font-black text-white">2</span>
+            <h3 class="mt-4 text-lg font-bold">Armamos tu sistema</h3>
+            <p class="mt-1 text-slate-600">Creamos tu cuenta y te mostramos cómo usarlo. Probás el panel 14 días gratis.</p>
+          </li>
+          <li class="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+            <span class="flex h-10 w-10 items-center justify-center rounded-full bg-lumato-azul font-black text-white">3</span>
+            <h3 class="mt-4 text-lg font-bold">Empezás a vender</h3>
+            <p class="mt-1 text-slate-600">Si te sirve, elegís tu plan y seguís con todo lo que cargaste. Con el plan Online, armamos tu tienda.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ===================== PREGUNTAS ===================== -->
+    <section id="preguntas" class="scroll-mt-4 py-16 sm:py-20">
+      <div class="mx-auto max-w-3xl px-5">
+        <h2 class="text-center text-3xl font-black tracking-tight sm:text-4xl">Preguntas frecuentes</h2>
+        <div class="mt-10 divide-y divide-slate-200 border-y border-slate-200">
+          <details class="group py-5">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 text-lg font-bold">¿Lumato cobra comisión por mis ventas?<span class="material-symbols-outlined transition group-open:rotate-180" aria-hidden="true">expand_more</span></summary>
+            <p class="mt-3 text-slate-600">No. Pagás solo tu plan. Si cobrás con Mercado Pago, Mercado Pago cobra sus propias comisiones, como siempre.</p>
+          </details>
+          <details class="group py-5">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 text-lg font-bold">¿Necesito tarjeta para la prueba gratis?<span class="material-symbols-outlined transition group-open:rotate-180" aria-hidden="true">expand_more</span></summary>
+            <p class="mt-3 text-slate-600">No. Son 14 días gratis y el setup se paga recién cuando decidís contratar.</p>
+          </details>
+          <details class="group py-5">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 text-lg font-bold">¿Puedo probar la tienda online?<span class="material-symbols-outlined transition group-open:rotate-180" aria-hidden="true">expand_more</span></summary>
+            <p class="mt-3 text-slate-600">La prueba gratis es del panel. La tienda la podés ver funcionando en un caso real, y la tuya se arma al contratar el plan Online. Todo lo que cargues durante la prueba pasa a tu tienda.</p>
+          </details>
+          <details class="group py-5">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 text-lg font-bold">¿Quién carga mis productos?<span class="material-symbols-outlined transition group-open:rotate-180" aria-hidden="true">expand_more</span></summary>
+            <p class="mt-3 text-slate-600">Los cargás vos, escaneando el código de barras con el celular, y te enseñamos a hacerlo. Si preferís que los carguemos nosotros, lo cotizamos aparte.</p>
+          </details>
+          <details class="group py-5">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 text-lg font-bold">¿Emite factura electrónica?<span class="material-symbols-outlined transition group-open:rotate-180" aria-hidden="true">expand_more</span></summary>
+            <p class="mt-3 text-slate-600">Todavía no. Hoy registra tus ventas y tu caja. La factura electrónica de ARCA es una de las próximas funciones.</p>
+          </details>
+          <details class="group py-5">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 text-lg font-bold">¿Tengo que instalar algo?<span class="material-symbols-outlined transition group-open:rotate-180" aria-hidden="true">expand_more</span></summary>
+            <p class="mt-3 text-slate-600">No. Funciona desde el navegador, en la computadora y en el celular.</p>
+          </details>
+          <details class="group py-5">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 text-lg font-bold">¿Puedo cambiar de plan?<span class="material-symbols-outlined transition group-open:rotate-180" aria-hidden="true">expand_more</span></summary>
+            <p class="mt-3 text-slate-600">Sí. Podés empezar con Gestión y pasarte a Online cuando quieras vender por internet, sin perder nada de lo que cargaste.</p>
+          </details>
+          <details class="group py-5">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 text-lg font-bold">¿Qué pasa si dejo de pagar?<span class="material-symbols-outlined transition group-open:rotate-180" aria-hidden="true">expand_more</span></summary>
+            <p class="mt-3 text-slate-600">Tu sistema se pausa, pero tus datos no se borran: si volvés, seguís donde lo dejaste.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== CIERRE ===================== -->
+    <section class="bg-lumato-negro py-16 text-center text-white sm:py-20">
+      <div class="mx-auto max-w-3xl px-5">
+        <img src="/lumato/icono.png" alt="" width="336" height="361" class="mx-auto h-20 w-auto" loading="lazy" />
+        <h2 class="mt-6 text-3xl font-black tracking-tight sm:text-4xl">Probá Lumato 14 días gratis</h2>
+        <p class="mt-3 text-lg text-slate-300">Escribinos y te ayudamos a armar tu negocio en el sistema.</p>
+        <a data-whatsapp="general" href="https://wa.me/5491125942102" class="mt-8 inline-flex items-center justify-center gap-2 rounded-xl bg-lumato-azul px-8 py-4 text-lg font-bold text-white shadow-lg shadow-lumato-azul/40 transition hover:bg-blue-600">
+          <span class="material-symbols-outlined" aria-hidden="true">chat</span> Escribinos por WhatsApp
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================== PIE ===================== -->
+  <footer class="border-t border-white/10 bg-lumato-negro py-8 text-sm text-slate-400">
+    <div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-5 sm:flex-row">
+      <p>© <span data-anio>2026</span> Lumato System</p>
+      <nav class="flex flex-wrap justify-center gap-5" aria-label="Legal">
+        <a href="/terminos-condiciones" class="hover:text-white">Términos y condiciones</a>
+        <a href="/politica-privacidad" class="hover:text-white">Privacidad</a>
+        <a href="/admin/login" class="hover:text-white">Ingresar</a>
+      </nav>
+    </div>
+  </footer>
+
+  <!-- WhatsApp flotante (celular) -->
+  <a data-whatsapp="general" href="https://wa.me/5491125942102" aria-label="Escribinos por WhatsApp"
+    class="fixed bottom-5 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500 text-white shadow-xl transition hover:bg-emerald-600 md:hidden">
+    <span class="material-symbols-outlined text-3xl" aria-hidden="true">chat</span>
+  </a>
+</body>
+
+</html>

@@ -1,0 +1,21 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+
+/* Mientras carga la fuente de íconos no se ve el nombre del ícono en texto */
+.material-symbols-outlined {
+  font-variation-settings: 'FILL' 0, 'wght' 400;
+  line-height: 1;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}

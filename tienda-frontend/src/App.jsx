@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { jwtDecode } from "jwt-decode";
+import { useEffect, useState } from 'react';
 
 // Importaciones del Admin
 import Sidebar from './components/admin/Sidebar';
@@ -105,6 +106,21 @@ const RutaProtegida = ({ children }) => {
 // ========================================================
 // 2. LAYOUT DEL ADMINISTRADOR (Privado)
 // ========================================================
+// La página comercial (landing.html) no es parte de esta app: Nginx la sirve en "/" del dominio principal.
+// Si se llega a "/" o a una dirección desconocida desde adentro de la app, se recarga la página para verla.
+// En desarrollo Vite sirve la app en "/", así que se va a /landing.html.
+const IrALaWeb = () => {
+  const destino = import.meta.env.DEV ? '/landing.html' : '/';
+  // Si Nginx todavía no sirve la página comercial, "/" vuelve a esta app: se corta el bucle y va al login
+  const [recien] = useState(() => Date.now() - Number(sessionStorage.getItem('ir_a_la_web') || 0) < 5000);
+  useEffect(() => {
+    if (recien) return;
+    sessionStorage.setItem('ir_a_la_web', String(Date.now()));
+    window.location.replace(destino);
+  }, [recien, destino]);
+  return recien ? <Navigate to="/admin/login" replace /> : null;
+};
+
 const AdminLayout = ({ children }) => {
   return (
     <div className="flex h-screen bg-background-light dark:bg-background-dark font-display overflow-hidden">
@@ -190,8 +206,8 @@ function App() {
       <PantallaSegura>
       <Routes>
         
-        {/* Hasta que armes la Landing Page, si entran a LumatoSystem van directo al Login de admin */}
-        <Route path="/" element={<Navigate to="/admin/login" replace />} />
+        {/* Página comercial de Lumato (landing.html) */}
+        <Route path="/" element={<IrALaWeb />} />
         
         {/* Rutas Administrativas y Auth de Locales */}
         <Route path="/admin/login" element={<PantallaLogin />} />
@@ -216,8 +232,8 @@ function App() {
         <Route path="/politica-privacidad" element={<PoliticaPrivacidad />} />
         <Route path="/terminos-condiciones" element={<TerminosCondiciones />} />
 
-        {/* Cualquier URL basura en LumatoSystem redirige al login admin */}
-        <Route path="*" element={<Navigate to="/admin/login" replace />} />
+        {/* Cualquier otra dirección del dominio principal va a la página comercial */}
+        <Route path="*" element={<IrALaWeb />} />
       </Routes>
       </PantallaSegura>
     </BrowserRouter>
