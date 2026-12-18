@@ -4,6 +4,7 @@ import './landing.css';
 import { iniciarAnalytics, registrarPaginaVista, registrarEvento } from '../utils/analytics';
 
 const WHATSAPP = '5491125942102';
+const pesos = (n) => `$${Math.round(n).toLocaleString('es-AR')}`;
 
 // La prueba gratis es solo del panel: la tienda online se arma al contratar el plan Online
 const mensajeWhatsapp = (plan) => {
@@ -32,12 +33,13 @@ const prepararPrecios = () => {
     });
     document.querySelectorAll('[data-sufijo]').forEach((el) => { el.textContent = anual ? '/ año' : '/ mes'; });
     document.querySelectorAll('[data-setup]').forEach((el) => {
-      el.textContent = anual ? `Setup bonificado (antes USD ${el.dataset.setup})` : `Setup único: USD ${el.dataset.setup}`;
+      const setup = pesos(Number(el.dataset.setup));
+      el.textContent = anual ? `Setup bonificado (antes ${setup})` : `Setup único: ${setup}`;
     });
-    // Precio anual expresado por mes: 250 / 12 = USD 20,83
+    // Precio anual expresado por mes: 410.000 / 12 = $34.167
     document.querySelectorAll('[data-equivale]').forEach((el) => {
       const porMes = Number(el.dataset.equivale) / 12;
-      el.textContent = `Equivale a USD ${porMes.toLocaleString('es-AR', { maximumFractionDigits: 2 })} por mes`;
+      el.textContent = `Equivale a ${pesos(porMes)} por mes`;
       el.classList.toggle('hidden', !anual);
     });
     document.querySelector('[data-nota-anual]')?.classList.toggle('hidden', !anual);
