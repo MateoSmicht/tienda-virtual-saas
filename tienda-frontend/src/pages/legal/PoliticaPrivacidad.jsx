@@ -132,10 +132,10 @@ export const PoliticaPrivacidad = () => {
           Privacidad o el tratamiento de tus datos personales, podés contactarnos a través de
           nuestro correo electrónico:{" "}
           <a
-            href="mailto:contacto@lumatosystem.com"
+            href="mailto:lumatosystem@gmail.com"
             className="text-primary hover:underline font-medium"
           >
-            contacto@lumatosystem.com
+            lumatosystem@gmail.com
           </a>
         </p>
       ),

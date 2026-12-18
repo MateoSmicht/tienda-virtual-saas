@@ -200,10 +200,10 @@ export const TerminosCondiciones = () => {
           Para cualquier consulta, reclamo o sugerencia relacionada con estos Términos y
           Condiciones, podés comunicarte con nosotros a través de nuestro correo electrónico:{" "}
           <a
-            href="mailto:contacto@lumatosystem.com"
+            href="mailto:lumatosystem@gmail.com"
             className="text-primary hover:underline font-medium"
           >
-            contacto@lumatosystem.com
+            lumatosystem@gmail.com
           </a>
         </p>
       ),
