@@ -6,6 +6,7 @@ import { jwtDecode } from "jwt-decode";
 import { linkWhatsapp } from '../../utils/telefono';
 import { formatPrecio } from '../../utils/precio';
 import { EncabezadoPaso } from './PantallaCarrito';
+import { useVolver } from '../../hooks/useVolver';
 import { AvisoCambioPrecios } from '../../components/store/AvisoCambioPrecios';
 
 // Fila con un dato para copiar (alias / CBU)
@@ -52,6 +53,7 @@ const OpcionPago = ({ valor, elegido, onElegir, icono, titulo, detalle, etiqueta
 export const PantallaCheckout = ({ tiendaSlug }) => {
     const { carrito, subtotal, vaciarCarrito, sincronizarPreciosCarrito } = useCart();
     const navigate = useNavigate();
+    const volverAlCarrito = useVolver('/carrito');
 
     const [metodoPago, setMetodoPago] = useState(null); // MERCADO_PAGO | TRANSFERENCIA
     const [yaTransfirio, setYaTransfirio] = useState(false);
@@ -222,7 +224,7 @@ export const PantallaCheckout = ({ tiendaSlug }) => {
     if (carrito.length === 0) {
         return (
             <>
-                <EncabezadoPaso titulo="Último paso" onVolver={() => navigate('/')} />
+                <EncabezadoPaso titulo="Último paso" onVolver={() => navigate('/', { replace: true })} />
                 <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center px-6 py-20 text-center">
                     <span className="material-symbols-outlined mb-3 text-6xl text-slate-300 dark:text-slate-600">shopping_cart</span>
                     <h2 className="text-xl font-black">No hay productos para pagar</h2>
@@ -242,7 +244,7 @@ export const PantallaCheckout = ({ tiendaSlug }) => {
 
     return (
         <>
-            <EncabezadoPaso titulo="Último paso" onVolver={() => navigate('/carrito')} />
+            <EncabezadoPaso titulo="Último paso" onVolver={volverAlCarrito} />
 
             <main className="mx-auto w-full max-w-2xl flex-1 space-y-8 px-4 pb-44 pt-4">
                 <AvisoCambioPrecios />

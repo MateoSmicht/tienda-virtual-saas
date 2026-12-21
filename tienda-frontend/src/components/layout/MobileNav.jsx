@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { NavLink, Link, useNavigate } from 'react-router-dom';
 import { useCart } from '../../context/CartContext';
+import { DESDE_APP } from '../../hooks/useVolver';
 import { useFavorites } from '../../context/FavoritesContext';
 import ModalEditarPerfil from '../../pages/store/ModalEditarPerfil';
 
@@ -120,7 +121,7 @@ export const MobileNav = () => {
                     </NavLink>
                     
                     {/* 4. Carrito */}
-                    <NavLink to="/carrito" className={navItemClass}>
+                    <NavLink to="/carrito" state={DESDE_APP} className={navItemClass}>
                         {({ isActive }) => (
                             <>
                                 <div className="relative">

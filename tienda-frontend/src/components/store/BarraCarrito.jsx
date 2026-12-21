@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useCart } from '../../context/CartContext';
 import { formatPrecio } from '../../utils/precio';
+import { DESDE_APP } from '../../hooks/useVolver';
 
 // Etapa 2: barra fija abajo con el total y "Ver mi carrito".
 // Aparece en cuanto hay al menos un producto en el carrito.
@@ -32,6 +33,7 @@ export const BarraCarrito = () => {
                     </div>
                     <Link
                         to="/carrito"
+                        state={DESDE_APP}
                         className="flex h-12 flex-[1.4] items-center justify-center gap-2 rounded-full bg-primary px-6 text-base font-bold text-white shadow-lg shadow-primary/25 transition-transform active:scale-[0.97] sm:flex-none sm:px-10"
                     >
                         Ver mi carrito

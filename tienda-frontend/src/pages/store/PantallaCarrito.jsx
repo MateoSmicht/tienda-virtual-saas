@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useVolver, DESDE_APP } from '../../hooks/useVolver';
 import { useCart } from '../../context/CartContext';
 import { traerDatosPublicosTienda } from '../../services/api';
 import { AvisoCambioPrecios } from '../../components/store/AvisoCambioPrecios';
@@ -56,10 +57,10 @@ export const PantallaCarrito = ({ tiendaSlug }) => {
             navigate('/login?volver=/checkout&registro=1');
             return;
         }
-        navigate('/checkout');
+        navigate('/checkout', { state: DESDE_APP });
     };
 
-    const volver = () => (window.history.length > 1 ? navigate(-1) : navigate('/'));
+    const volver = useVolver('/');
 
     if (carrito.length === 0) {
         return (
