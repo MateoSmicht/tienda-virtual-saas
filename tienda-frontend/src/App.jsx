@@ -24,7 +24,6 @@ import PantallaHistorialStock from './pages/admin/PantallaHistorialStock';
 
 // Importaciones de la Tienda 
 import { Navbar } from './components/layout/Navbar';
-import { MobileNav } from './components/layout/MobileNav';
 import { Storefront } from './pages/store/Storefront'; 
 import { PantallaCheckout } from './pages/store/PantallaCheckout';
 import { PantallaCarrito } from './pages/store/PantallaCarrito';
@@ -157,7 +156,6 @@ const StoreLayout = ({ children, tiendaSlug, conBarraCarrito = false, soloConten
         <PantallaSegura>{children}</PantallaSegura>
       </main>
       {conBarraCarrito && <BarraCarrito />}
-      <MobileNav />
     </div>
   );
 };

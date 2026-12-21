@@ -5,7 +5,7 @@ import { DESDE_APP } from '../../hooks/useVolver';
 
 // Etapa 2: barra fija abajo con el total y "Ver mi carrito".
 // Aparece en cuanto hay al menos un producto en el carrito.
-// En el celular va arriba del menú inferior (MobileNav mide h-16).
+// Va pegada al borde inferior (la tienda no tiene menú inferior).
 export const BarraCarrito = () => {
     const { cantidadTotal, subtotal, ahorroTotal } = useCart();
     if (cantidadTotal === 0) return null;
@@ -15,7 +15,7 @@ export const BarraCarrito = () => {
             {/* Espacio para que la barra no tape los últimos productos */}
             <div className="h-24" aria-hidden="true"></div>
 
-            <div className="fixed inset-x-0 bottom-16 z-30 animate-slide-up border-t border-slate-200 bg-white/95 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95 lg:bottom-0">
+            <div className="fixed inset-x-0 bottom-0 z-30 animate-slide-up border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95">
                 <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 lg:px-8">
                     <div className="min-w-0 flex-1">
                         {ahorroTotal > 0 && (
