@@ -403,7 +403,7 @@ export const Navbar = ({ tiendaSlug }) => {
                     </Link>
 
                     {/* CARRITO */}
-                    <Link to="/checkout" className="relative flex items-center justify-center rounded-full bg-primary/10 p-1.5 sm:p-2 lg:p-2.5 text-primary hover:bg-primary/20 transition-colors" title="Mi Carrito">
+                    <Link to="/carrito" className="relative flex items-center justify-center rounded-full bg-primary/10 p-1.5 sm:p-2 lg:p-2.5 text-primary hover:bg-primary/20 transition-colors" title="Mi Carrito">
                         <span className="material-symbols-outlined text-[18px] lg:text-[20px]">shopping_cart</span>
                         {cantidadTotal > 0 && (
                             <span className="absolute -right-1 -top-1 flex h-4 w-4 lg:h-5 lg:w-5 items-center justify-center rounded-full bg-primary text-[8px] sm:text-[9px] lg:text-[10px] font-bold text-white shadow-sm">

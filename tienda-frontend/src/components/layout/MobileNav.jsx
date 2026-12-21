@@ -120,7 +120,7 @@ export const MobileNav = () => {
                     </NavLink>
                     
                     {/* 4. Carrito */}
-                    <NavLink to="/checkout" className={navItemClass}>
+                    <NavLink to="/carrito" className={navItemClass}>
                         {({ isActive }) => (
                             <>
                                 <div className="relative">

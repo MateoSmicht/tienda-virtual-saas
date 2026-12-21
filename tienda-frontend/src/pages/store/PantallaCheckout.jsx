@@ -1,130 +1,126 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useCart } from '../../context/CartContext';
-// IMPORTAMOS LA NUEVA FUNCIÓN PÚBLICA
 import { fetchConToken, traerDatosPublicosTienda } from '../../services/api';
 import { jwtDecode } from "jwt-decode";
 import { linkWhatsapp } from '../../utils/telefono';
+import { formatPrecio } from '../../utils/precio';
+import { EncabezadoPaso } from './PantallaCarrito';
+import { AvisoCambioPrecios } from '../../components/store/AvisoCambioPrecios';
 
-// Elecciones del checkout guardadas mientras el cliente crea su cuenta
-const CLAVE_BORRADOR = 'checkout_borrador';
+// Fila con un dato para copiar (alias / CBU)
+const DatoCopiable = ({ etiqueta, valor, copiado, onCopiar }) => (
+    <div>
+        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{etiqueta}</p>
+        <div className="mt-1 flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-2 pl-3 dark:border-slate-700 dark:bg-slate-900">
+            <p className="min-w-0 flex-1 select-all break-all font-mono text-sm font-bold">{valor || 'No disponible'}</p>
+            {valor && (
+                <button
+                    type="button"
+                    onClick={onCopiar}
+                    className={`flex shrink-0 items-center gap-1 rounded-lg px-3 py-2 text-xs font-bold transition-colors ${copiado ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300' : 'bg-primary/10 text-primary hover:bg-primary/20'}`}
+                >
+                    <span className="material-symbols-outlined text-[16px]">{copiado ? 'done' : 'content_copy'}</span>
+                    {copiado ? 'Copiado' : 'Copiar'}
+                </button>
+            )}
+        </div>
+    </div>
+);
 
-// RECIBIMOS EL TIENDASLUG
+// Tarjeta de un medio de pago. Ninguno viene elegido: el cliente tiene que tocar uno.
+const OpcionPago = ({ valor, elegido, onElegir, icono, titulo, detalle, etiqueta }) => (
+    <label className={`flex cursor-pointer items-center gap-4 rounded-2xl border-2 p-4 transition-all ${elegido ? 'border-primary bg-primary/5' : 'border-slate-200 bg-white hover:border-primary/40 dark:border-slate-700 dark:bg-slate-800/50'}`}>
+        <input type="radio" name="metodoPago" value={valor} checked={elegido} onChange={onElegir} className="sr-only" />
+        <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${elegido ? 'bg-primary text-white' : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300'}`}>
+            <span className="material-symbols-outlined">{icono}</span>
+        </span>
+        <span className="min-w-0 flex-1">
+            <span className="flex flex-wrap items-center gap-2">
+                <span className="font-bold">{titulo}</span>
+                {etiqueta && <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-700 dark:bg-blue-900/50 dark:text-blue-300">{etiqueta}</span>}
+            </span>
+            <span className="block text-sm text-slate-500">{detalle}</span>
+        </span>
+        <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 ${elegido ? 'border-primary bg-primary' : 'border-slate-300 dark:border-slate-600'}`}>
+            {elegido && <span className="h-2.5 w-2.5 rounded-full bg-white"></span>}
+        </span>
+    </label>
+);
+
+// Etapa 4: pantalla de pago
 export const PantallaCheckout = ({ tiendaSlug }) => {
-    const {
-        carrito,
-        subtotal,
-        vaciarCarrito,
-        eliminarDelCarrito,
-        actualizarCantidad,
-        sincronizarPreciosCarrito,
-        notificacionesPrecio,
-        limpiarNotificacionesPrecio
-    } = useCart();
-    
-    // Si el cliente fue a crear su cuenta en el medio de la compra, recuperamos lo que había elegido
-    const [borrador] = useState(() => {
-        try {
-            const guardado = JSON.parse(sessionStorage.getItem(CLAVE_BORRADOR) || 'null');
-            sessionStorage.removeItem(CLAVE_BORRADOR);
-            return guardado || {};
-        } catch {
-            return {};
-        }
-    });
-    const [metodoPago, setMetodoPago] = useState(borrador.metodoPago || 'TRANSFERENCIA'); //MERCADO_PAGO, TRANSFERENCIA, EFECTIVO
-    const [permiteReemplazo, setPermiteReemplazo] = useState(Boolean(borrador.permiteReemplazo));
-    const [notasAdicionales, setNotasAdicionales] = useState(borrador.notasAdicionales || '');
-    const tieneSesion = Boolean(localStorage.getItem('token'));
+    const { carrito, subtotal, vaciarCarrito, sincronizarPreciosCarrito } = useCart();
+    const navigate = useNavigate();
+
+    const [metodoPago, setMetodoPago] = useState(null); // MERCADO_PAGO | TRANSFERENCIA
+    const [yaTransfirio, setYaTransfirio] = useState(false);
+    const [permiteReemplazo, setPermiteReemplazo] = useState(false);
+    const [notasAdicionales, setNotasAdicionales] = useState('');
     const [procesando, setProcesando] = useState(false);
     const [pedidoTransferenciaExito, setPedidoTransferenciaExito] = useState(null);
     const [copiadoCampo, setCopiadoCampo] = useState(null);
-
-    // NUEVO ESTADO PARA LA CONFIGURACIÓN DE LA TIENDA
     const [datosTienda, setDatosTienda] = useState(null);
-    const navigate = useNavigate();
 
-    // EFECTO PARA TRAER LOS DATOS DEL LOCAL (ALIAS, CBU, ENVÍO)
     useEffect(() => {
-        const cargarConfiguracionTienda = async () => {
-            if (!tiendaSlug) return;
-            try {
-                const info = await traerDatosPublicosTienda(tiendaSlug);
-                setDatosTienda(info);
-                // Si el borrador traía Mercado Pago y la tienda no lo tiene, vuelve a la opción por defecto
-                if (!info?.mercadoPagoHabilitado) {
-                    setMetodoPago(actual => (actual === 'MERCADO_PAGO' ? 'TRANSFERENCIA' : actual));
-                }
-            } catch (err) {
-                console.error("No se pudieron cargar los datos de configuración del local", err);
-            }
-        };
-        cargarConfiguracionTienda();
-        if (tiendaSlug) {
-            sincronizarPreciosCarrito(tiendaSlug);
+        window.scrollTo({ top: 0, behavior: 'instant' });
+        // Para pagar hace falta la cuenta: se crea antes de ver los datos de pago
+        if (!localStorage.getItem('token')) {
+            navigate('/login?volver=/checkout&registro=1', { replace: true });
         }
+    }, [navigate]);
+
+    useEffect(() => {
+        if (!tiendaSlug) return;
+        traerDatosPublicosTienda(tiendaSlug)
+            .then(setDatosTienda)
+            .catch((err) => console.error("No se pudieron cargar los datos de configuración del local", err));
+        sincronizarPreciosCarrito(tiendaSlug);
     }, [tiendaSlug, sincronizarPreciosCarrito]);
 
-    // CÁLCULOS DINÁMICOS BASADOS EN LA BASE DE DATOS
-    const costoEnvio = carrito.length > 0 && datosTienda?.costoEnvio ? datosTienda.costoEnvio : 0;
-    const costoServicio = carrito.length > 0 && datosTienda?.costoServicio ? datosTienda.costoServicio : 0;
+    const costoEnvio = carrito.length > 0 ? Number(datosTienda?.costoEnvio) || 0 : 0;
+    const costoServicio = carrito.length > 0 ? Number(datosTienda?.costoServicio) || 0 : 0;
     const totalFinal = subtotal + costoEnvio + costoServicio;
+
+    const elegirMetodo = (metodo) => {
+        setMetodoPago(metodo);
+        setYaTransfirio(false);
+    };
 
     const copiarAlPortapapeles = (texto, campo) => {
         if (!texto) return;
-        navigator.clipboard.writeText(texto);
+        navigator.clipboard?.writeText(texto);
         setCopiadoCampo(campo);
         setTimeout(() => setCopiadoCampo(null), 2000);
     };
 
     const generarLinkWhatsapp = (nroPedido, montoTotal) => {
         const mensaje =
-            `¡Hola! Acabo de realizar el Pedido #${nroPedido} por ${formatPrice(montoTotal)} en ${datosTienda?.nombre || 'la tienda'}. Te adjunto el comprobante de transferencia bancaria.`;
+            `¡Hola! Acabo de realizar el Pedido #${nroPedido} por ${formatPrecio(montoTotal)} en ${datosTienda?.nombre || 'la tienda'}. Te adjunto el comprobante de transferencia.`;
         return linkWhatsapp(datosTienda?.whatsapp, mensaje);
     };
 
-    const formatPrice = (price) => {
-        return new Intl.NumberFormat('en-AR', { style: 'currency', currency: 'ARS' }).format(price);
-    };
-
     const manejarCompra = async () => {
-        if (carrito.length === 0) return alert("Tu carrito está vacío.");
+        if (carrito.length === 0 || !metodoPago) return;
+        if (metodoPago === 'TRANSFERENCIA' && !yaTransfirio) return;
 
-        // ==========================================
-        // 1. EL FRENO: VALIDACIÓN DE SESIÓN (MODIFICADO)
-        // ==========================================
         const token = localStorage.getItem('token');
-
         if (!token) {
-            // Primera compra: crea su cuenta una sola vez y vuelve acá con el carrito intacto
-            try {
-                sessionStorage.setItem(CLAVE_BORRADOR, JSON.stringify({ metodoPago, permiteReemplazo, notasAdicionales }));
-            } catch {
-                // sin sessionStorage solo se pierden las notas: no es grave
-            }
             navigate('/login?volver=/checkout&registro=1');
             return;
         }
 
         let usuarioIdReal = null;
-
         try {
-            const tokenDecodificado = jwtDecode(token);
-            usuarioIdReal = tokenDecodificado.userId;
-
-            if (!usuarioIdReal) {
-                throw new Error("El token no tiene un ID de usuario válido");
-            }
-        } catch (error) {
+            usuarioIdReal = jwtDecode(token).userId;
+            if (!usuarioIdReal) throw new Error("El token no tiene un ID de usuario válido");
+        } catch {
             console.error("Error al leer el token de seguridad");
             localStorage.removeItem('token');
-            navigate('/login');
+            navigate('/login?volver=/checkout');
             return;
         }
 
-        // ==========================================
-        // 2. SI ESTÁ LOGUEADO Y TENEMOS SU ID, SEGUIMOS CON LA COMPRA
-        // ==========================================
         setProcesando(true);
 
         const mensajeFinal = permiteReemplazo
@@ -133,18 +129,15 @@ export const PantallaCheckout = ({ tiendaSlug }) => {
 
         const payload = {
             usuarioId: usuarioIdReal,
-            metodoPago: metodoPago,
+            metodoPago,
             mensaje: mensajeFinal,
-            items: carrito.map(item => ({
-                productoId: item.id,
-                cantidad: item.cantidad
-            }))
+            items: carrito.map(item => ({ productoId: item.id, cantidad: item.cantidad })),
         };
 
         try {
             const response = await fetchConToken('/pedidos', {
                 method: 'POST',
-                body: JSON.stringify(payload)
+                body: JSON.stringify(payload),
             });
 
             if (response.ok) {
@@ -155,19 +148,12 @@ export const PantallaCheckout = ({ tiendaSlug }) => {
                     // Si vuelve con "atrás" desde Mercado Pago, cae en Mis pedidos, donde puede pagar este mismo pedido
                     navigate('/mis-pedidos', { replace: true });
                     window.location.assign(data.linkDePago);
-                } else if (metodoPago === 'MERCADO_PAGO' && !data.linkDePago) {
-                    alert("No se pudo obtener el link de pago de Mercado Pago. Por favor, intentá nuevamente o elegí otro medio de pago.");
-                } else if (metodoPago === 'TRANSFERENCIA') {
-                    // Guardamos la info del pedido generado para el modal
-                    setPedidoTransferenciaExito({
-                        id: data.id,
-                        total: totalFinal
-                    });
-                    vaciarCarrito();
+                } else if (metodoPago === 'MERCADO_PAGO') {
+                    alert("No se pudo obtener el link de pago de Mercado Pago. Intentá nuevamente o elegí otro medio de pago.");
                 } else {
-                    alert(`¡Pedido #${data.id} generado con éxito! Nos contactaremos a la brevedad.`);
+                    setPedidoTransferenciaExito({ id: data.id, total: totalFinal });
                     vaciarCarrito();
-                    navigate('/mis-pedidos');
+                    window.scrollTo({ top: 0, behavior: 'instant' });
                 }
             } else {
                 let errorDetalle = "Hubo un error al procesar tu pedido en el servidor.";
@@ -178,7 +164,7 @@ export const PantallaCheckout = ({ tiendaSlug }) => {
                     try {
                         const errorTexto = await response.text();
                         if (errorTexto) errorDetalle = errorTexto;
-                    } catch { }
+                    } catch { /* sin detalle */ }
                 }
                 console.error("Error al procesar el pedido:", errorDetalle, "Status:", response.status);
                 alert(`Error al procesar el pedido: ${errorDetalle}`);
@@ -191,399 +177,207 @@ export const PantallaCheckout = ({ tiendaSlug }) => {
         }
     };
 
+    // ==========================================
+    // PEDIDO POR TRANSFERENCIA CONFIRMADO
+    // ==========================================
+    if (pedidoTransferenciaExito) {
+        return (
+            <main className="mx-auto flex w-full max-w-md flex-1 flex-col items-center px-6 py-12 text-center animate-fade-in">
+                <div className="mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-green-100 text-green-600 dark:bg-green-950/50 dark:text-green-400">
+                    <span className="material-symbols-outlined text-5xl">check_circle</span>
+                </div>
+                <h1 className="text-2xl font-black">¡Pedido #{pedidoTransferenciaExito.id} recibido!</h1>
+                <p className="mt-2 text-sm text-slate-500">
+                    Último paso: mandanos el comprobante de la transferencia de <b className="text-slate-900 dark:text-white">{formatPrecio(pedidoTransferenciaExito.total)}</b> para que preparemos tu pedido.
+                </p>
 
+                <a
+                    href={generarLinkWhatsapp(pedidoTransferenciaExito.id, pedidoTransferenciaExito.total)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-8 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#25D366] font-bold text-white shadow-lg shadow-green-500/20 hover:bg-[#20ba59]"
+                >
+                    <span className="material-symbols-outlined">chat</span>
+                    Enviar comprobante por WhatsApp
+                </a>
+                <button
+                    type="button"
+                    onClick={() => navigate('/mis-pedidos')}
+                    className="mt-3 h-12 w-full rounded-full bg-slate-100 font-bold text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200"
+                >
+                    Ver mis pedidos
+                </button>
 
+                <details className="mt-8 w-full text-left text-sm">
+                    <summary className="cursor-pointer text-center font-semibold text-slate-500">¿Todavía no transferiste? Ver datos</summary>
+                    <div className="mt-3 space-y-3 rounded-2xl bg-slate-50 p-4 dark:bg-slate-800/60">
+                        <DatoCopiable etiqueta="Alias" valor={datosTienda?.alias} copiado={copiadoCampo === 'alias'} onCopiar={() => copiarAlPortapapeles(datosTienda?.alias, 'alias')} />
+                        <DatoCopiable etiqueta="CBU / CVU" valor={datosTienda?.cbu} copiado={copiadoCampo === 'cbu'} onCopiar={() => copiarAlPortapapeles(datosTienda?.cbu, 'cbu')} />
+                    </div>
+                </details>
+            </main>
+        );
+    }
+
+    if (carrito.length === 0) {
+        return (
+            <>
+                <EncabezadoPaso titulo="Último paso" onVolver={() => navigate('/')} />
+                <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center px-6 py-20 text-center">
+                    <span className="material-symbols-outlined mb-3 text-6xl text-slate-300 dark:text-slate-600">shopping_cart</span>
+                    <h2 className="text-xl font-black">No hay productos para pagar</h2>
+                    <Link to="/" className="mt-6 rounded-full bg-primary px-8 py-3 font-bold text-white">Ver productos</Link>
+                </main>
+            </>
+        );
+    }
+
+    const mercadoPagoHabilitado = Boolean(datosTienda?.mercadoPagoHabilitado);
+    const puedeConfirmar = metodoPago && !(metodoPago === 'TRANSFERENCIA' && !yaTransfirio) && !procesando;
+
+    let textoBoton = 'Elegí cómo pagar';
+    if (procesando) textoBoton = 'Procesando...';
+    else if (metodoPago === 'MERCADO_PAGO') textoBoton = 'Pagar con Mercado Pago';
+    else if (metodoPago === 'TRANSFERENCIA') textoBoton = yaTransfirio ? 'Confirmar pedido' : 'Marcá que ya transferiste';
 
     return (
-        <div className="relative flex min-h-screen w-full flex-col overflow-x-hidden bg-background-light dark:bg-background-dark font-display text-slate-900 dark:text-slate-100">
-            <header className="flex items-center justify-between border-b border-primary/10 bg-white dark:bg-slate-900 px-6 md:px-40 py-4">
-                <div className="flex items-center gap-4">
-                    <div className="text-primary"><span className="material-symbols-outlined text-3xl">shopping_cart_checkout</span></div>
-                    <h2 className="text-lg font-bold">Finalizar Compra</h2>
-                </div>
-                <Link to="/" className="flex h-10 items-center justify-center rounded-lg bg-primary/10 px-3 text-primary hover:bg-primary/20 transition-colors">
-                    <span className="material-symbols-outlined">close</span> Volver a la tienda
-                </Link>
-            </header>
+        <>
+            <EncabezadoPaso titulo="Último paso" onVolver={() => navigate('/carrito')} />
 
-            <main className="flex-1 px-6 md:px-40 py-8">
-                <div className="max-w-[960px] mx-auto grid grid-cols-1 lg:grid-cols-2 gap-12">
+            <main className="mx-auto w-full max-w-2xl flex-1 space-y-8 px-4 pb-44 pt-4">
+                <AvisoCambioPrecios />
 
-                    {/* ALERTA DE CAMBIO DE PRECIO / OFERTA */}
-                    {notificacionesPrecio.length > 0 && (
-                        <div className="lg:col-span-2 p-4 bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/60 rounded-2xl flex items-start justify-between gap-4 shadow-sm animate-fade-in">
-                            <div className="flex items-start gap-3">
-                                <span className="material-symbols-outlined text-amber-600 dark:text-amber-400 text-2xl shrink-0 mt-0.5">
-                                    price_change
-                                </span>
-                                <div>
-                                    <h4 className="font-bold text-amber-900 dark:text-amber-200 text-sm">
-                                        Se actualizaron precios de tu carrito
-                                    </h4>
-                                    <p className="text-xs text-amber-700 dark:text-amber-300 mt-0.5 mb-2">
-                                        Algunos productos cambiaron de precio o su oferta finalizó desde que los agregaste:
-                                    </p>
-                                    <ul className="space-y-1 text-xs text-amber-800 dark:text-amber-300/90 list-disc list-inside">
-                                        {notificacionesPrecio.map((notif, idx) => (
-                                            <li key={idx}>
-                                                <span className="font-semibold">{notif.nombre}</span>:
-                                                {notif.eraOferta && !notif.esOferta ? ' la oferta finalizó' : ' nuevo precio'}
-                                                {' '}(de {formatPrice(notif.precioAnterior)} a <span className="font-bold text-amber-950 dark:text-white">{formatPrice(notif.precioNuevo)}</span>)
-                                            </li>
-                                        ))}
-                                    </ul>
-                                </div>
+                {/* MEDIO DE PAGO */}
+                <section>
+                    <h2 className="mb-3 text-xl font-black">¿Cómo querés pagar?</h2>
+                    <div className="space-y-3">
+                        {mercadoPagoHabilitado && (
+                            <OpcionPago
+                                valor="MERCADO_PAGO"
+                                elegido={metodoPago === 'MERCADO_PAGO'}
+                                onElegir={() => elegirMetodo('MERCADO_PAGO')}
+                                icono="credit_card"
+                                titulo="Mercado Pago"
+                                etiqueta="Acreditación al instante"
+                                detalle="Tarjeta de crédito, débito o dinero en cuenta"
+                            />
+                        )}
+                        <OpcionPago
+                            valor="TRANSFERENCIA"
+                            elegido={metodoPago === 'TRANSFERENCIA'}
+                            onElegir={() => elegirMetodo('TRANSFERENCIA')}
+                            icono="account_balance"
+                            titulo="Transferencia"
+                            detalle="Desde tu banco o billetera virtual"
+                        />
+                    </div>
+
+                    {/* Los datos de la cuenta aparecen recién al elegir Transferencia */}
+                    {metodoPago === 'TRANSFERENCIA' && (
+                        <div className="mt-4 space-y-4 rounded-2xl border-l-4 border-primary bg-slate-50 p-4 animate-fade-in dark:bg-slate-800/60">
+                            <div className="flex items-baseline justify-between">
+                                <span className="text-sm font-semibold text-slate-600 dark:text-slate-300">Transferí exactamente</span>
+                                <span className="text-2xl font-black tabular-nums">{formatPrecio(totalFinal)}</span>
                             </div>
-                            <button
-                                onClick={limpiarNotificacionesPrecio}
-                                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-lg"
-                                title="Cerrar aviso"
-                            >
-                                <span className="material-symbols-outlined text-lg">close</span>
-                            </button>
+                            <DatoCopiable etiqueta="Alias" valor={datosTienda?.alias} copiado={copiadoCampo === 'alias'} onCopiar={() => copiarAlPortapapeles(datosTienda?.alias, 'alias')} />
+                            {datosTienda?.cbu && (
+                                <DatoCopiable etiqueta="CBU / CVU" valor={datosTienda.cbu} copiado={copiadoCampo === 'cbu'} onCopiar={() => copiarAlPortapapeles(datosTienda.cbu, 'cbu')} />
+                            )}
+                            <ol className="list-decimal space-y-1 pl-5 text-sm text-slate-600 dark:text-slate-300">
+                                <li>Copiá el alias y hacé la transferencia desde tu banco o billetera.</li>
+                                <li>Volvé acá, marcá <b>"Ya hice la transferencia"</b> y confirmá el pedido.</li>
+                                <li>Mandá el comprobante por WhatsApp.</li>
+                            </ol>
+                            <label className={`flex cursor-pointer items-start gap-3 rounded-xl border-2 p-3 transition-colors ${yaTransfirio ? 'border-green-500 bg-green-50 dark:bg-green-950/30' : 'border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900'}`}>
+                                <input
+                                    type="checkbox"
+                                    checked={yaTransfirio}
+                                    onChange={(e) => setYaTransfirio(e.target.checked)}
+                                    className="mt-0.5 h-5 w-5 accent-green-600"
+                                />
+                                <span className="text-sm font-bold">
+                                    Ya hice la transferencia de {formatPrecio(totalFinal)}
+                                </span>
+                            </label>
                         </div>
                     )}
 
-                    {/* RESUMEN DEL PEDIDO */}
-                    <div className="flex flex-col gap-6">
-                        <section>
-                            <h2 className="text-2xl font-bold mb-6">Resumen del Pedido</h2>
-                            <div className="space-y-4">
-                                {carrito.length === 0 ? (
-                                    <p className="text-slate-500 italic">No hay productos en el carrito.</p>
-                                ) : (
-                                    carrito.map((item, index) => (
-                                        <div key={index} className="flex items-center gap-4 bg-white dark:bg-slate-800/50 p-4 rounded-xl border border-primary/5 shadow-sm group">
-                                            <div
-                                                className="bg-center bg-no-repeat aspect-square bg-contain rounded-lg w-20 h-20 shrink-0 bg-white"
-                                                style={{ backgroundImage: `url("${item.imagenUrl || 'https://via.placeholder.com/150'}")` }}
-                                            ></div>
-                                            <div className="flex flex-1 flex-col justify-center">
-                                                <p className="font-semibold line-clamp-1">{item.nombre}</p>
+                    {metodoPago === 'MERCADO_PAGO' && (
+                        <p className="mt-3 flex items-center gap-2 text-sm text-slate-500 animate-fade-in">
+                            <span className="material-symbols-outlined text-[18px]">open_in_new</span>
+                            Al tocar "Pagar" te llevamos a Mercado Pago para completar el pago.
+                        </p>
+                    )}
+                </section>
 
-                                                {/* CONTROLES DE CANTIDAD */}
-                                                <div className="flex items-center gap-3 mt-2">
-                                                    <div className="flex items-center bg-slate-100 dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden">
-                                                        <button
-                                                            onClick={() => actualizarCantidad(item.id, item.cantidad - 1)}
-                                                            className="px-2.5 py-1 text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
-                                                        >
-                                                            <span className="material-symbols-outlined text-[16px]">remove</span>
-                                                        </button>
-                                                        <span className="px-2 text-sm font-bold w-6 text-center">
-                                                            {item.cantidad}
-                                                        </span>
-                                                        <button
-                                                            onClick={() => actualizarCantidad(item.id, item.cantidad + 1)}
-                                                            className="px-2.5 py-1 text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
-                                                        >
-                                                            <span className="material-symbols-outlined text-[16px]">add</span>
-                                                        </button>
-                                                    </div>
-                                                </div>
-                                            </div>
+                {/* PREFERENCIAS */}
+                <section>
+                    <h2 className="mb-3 text-xl font-black">Preferencias</h2>
+                    <label className="flex cursor-pointer items-start gap-3">
+                        <input
+                            type="checkbox"
+                            checked={permiteReemplazo}
+                            onChange={(e) => setPermiteReemplazo(e.target.checked)}
+                            className="mt-1 h-5 w-5 accent-[#17cfbf]"
+                        />
+                        <span>
+                            <span className="block font-bold">Aceptar reemplazos si falta algo</span>
+                            <span className="block text-sm text-slate-500">Si un producto no tiene stock, me pueden enviar uno similar.</span>
+                        </span>
+                    </label>
+                    <label className="mt-4 block">
+                        <span className="mb-1.5 block text-xs font-bold uppercase tracking-widest text-slate-500">Notas (opcional)</span>
+                        <textarea
+                            value={notasAdicionales}
+                            onChange={(e) => setNotasAdicionales(e.target.value)}
+                            placeholder="Horario de entrega, timbre, aclaraciones..."
+                            className="min-h-[88px] w-full resize-none rounded-xl border border-slate-200 bg-white p-3 text-sm outline-none transition-all focus:border-primary focus:ring-1 focus:ring-primary dark:border-slate-700 dark:bg-slate-900"
+                        ></textarea>
+                    </label>
+                </section>
 
-                                            {/* PRECIO Y BOTÓN DE ELIMINAR */}
-                                            <div className="shrink-0 flex flex-col items-end justify-between h-full py-1">
-                                                <div className="font-bold text-slate-900 dark:text-white">
-                                                    {formatPrice((item.esOferta ? item.precioOferta : item.precio) * item.cantidad)}
-                                                </div>
-                                                <button
-                                                    onClick={() => eliminarDelCarrito(item.id)}
-                                                    className="text-slate-300 hover:text-red-500 transition-colors p-1.5 rounded-md hover:bg-red-50 dark:hover:bg-red-900/20 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 mt-2"
-                                                    title="Eliminar del carrito"
-                                                >
-                                                    <span className="material-symbols-outlined text-[18px]">delete</span>
-                                                </button>
-                                            </div>
-                                        </div>
-                                    ))
-                                )}
-                            </div>
-
-                            {/* TOTALES DINÁMICOS */}
-                            <div className="mt-8 p-6 bg-primary/5 rounded-xl border border-primary/20">
-                                <div className="flex justify-between py-2 text-sm text-slate-600 dark:text-slate-400">
-                                    <p>Subtotal Productos</p>
-                                    <p className="font-medium text-slate-900 dark:text-slate-100">{formatPrice(subtotal)}</p>
-                                </div>
-
-                                {costoEnvio > 0 && (
-                                    <div className="flex justify-between py-2 text-sm text-slate-600 dark:text-slate-400">
-                                        <p>Costo de envío</p>
-                                        <p className="font-medium text-slate-900 dark:text-slate-100">{formatPrice(costoEnvio)}</p>
-                                    </div>
-                                )}
-
-                                {costoServicio > 0 && (
-                                    <div className="flex justify-between py-2 text-sm text-slate-600 dark:text-slate-400">
-                                        <p>Cargo de servicio</p>
-                                        <p className="font-medium text-slate-900 dark:text-slate-100">{formatPrice(costoServicio)}</p>
-                                    </div>
-                                )}
-
-                                <div className="h-px bg-primary/20 my-4"></div>
-                                <div className="flex justify-between items-center">
-                                    <p className="text-lg font-bold">Total a Pagar</p>
-                                    <p className="text-primary text-2xl font-black">{formatPrice(totalFinal)}</p>
-                                </div>
-                            </div>
-                        </section>
-
-                        {/* ===================================== */}
-                        {/* PREFERENCIAS DE ENTREGA Y REEMPLAZOS  */}
-                        {/* ===================================== */}
-                        <section>
-                            <h2 className="text-2xl font-bold mb-6">Preferencias de Entrega y Reemplazos</h2>
-                            <div className="bg-white dark:bg-slate-800/50 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col gap-4">
-
-                                <label className="flex items-start gap-3 cursor-pointer group">
-                                    <div className="relative flex items-center justify-center mt-1">
-                                        <input
-                                            type="checkbox"
-                                            checked={permiteReemplazo}
-                                            onChange={(e) => setPermiteReemplazo(e.target.checked)}
-                                            className="peer appearance-none w-5 h-5 border-2 border-slate-300 dark:border-slate-600 rounded bg-white dark:bg-slate-900 checked:bg-primary checked:border-primary transition-all cursor-pointer"
-                                        />
-                                        <span className="material-symbols-outlined absolute text-white text-[16px] opacity-0 peer-checked:opacity-100 pointer-events-none transition-opacity">check</span>
-                                    </div>
-                                    <div>
-                                        <p className="font-bold text-slate-900 dark:text-white group-hover:text-primary transition-colors">
-                                            Permitir reemplazos si no hay stock
-                                        </p>
-                                        <p className="text-sm text-slate-500 mt-0.5">
-                                            Si falta alguna fragancia o marca, autorizo que me envíen una similar.
-                                        </p>
-                                    </div>
-                                </label>
-
-                                <div className="mt-2">
-                                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-2">Notas adicionales (Opcional)</label>
-                                    <textarea
-                                        value={notasAdicionales}
-                                        onChange={(e) => setNotasAdicionales(e.target.value)}
-                                        placeholder="Aclaraciones sobre reemplazos, horarios de entrega o detalles de la dirección..."
-                                        className="w-full p-4 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary dark:text-white transition-all min-h-[100px] resize-none"
-                                    ></textarea>
-                                </div>
-                            </div>
-                        </section>
-                    </div>
-
-                    {/* MÉTODOS DE PAGO */}
-                    <div className="flex flex-col gap-6">
-                        <section>
-                            <h2 className="text-2xl font-bold mb-6">Método de Pago</h2>
-                            <div className="space-y-4">
-
-                                {/* 1. Opción Mercado Pago (solo si la tienda tiene su cuenta conectada) */}
-                                {datosTienda?.mercadoPagoHabilitado && (
-                                <label className="relative flex cursor-pointer items-center justify-between rounded-xl border-2 border-primary/10 bg-white dark:bg-slate-800/50 p-4 transition-all has-[:checked]:border-primary has-[:checked]:bg-primary/5 hover:border-primary/30">
-                                    <div className="flex items-center gap-4">
-                                        <div className="flex p-2 rounded-full bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400">
-                                            <span className="material-symbols-outlined">credit_card</span>
-                                        </div>
-                                        <div>
-                                            <div className="flex items-center gap-2">
-                                                <p className="font-bold text-slate-900 dark:text-white">Mercado Pago</p>
-                                                <span className="text-[10px] bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300 font-bold px-2 py-0.5 rounded-full">Acreditación instantánea</span>
-                                            </div>
-                                            <p className="text-sm text-slate-500">Tarjetas de crédito, débito o dinero en cuenta</p>
-                                        </div>
-                                    </div>
-                                    <input 
-                                        type="radio" 
-                                        name="payment" 
-                                        value="MERCADO_PAGO" 
-                                        checked={metodoPago === 'MERCADO_PAGO'} 
-                                        onChange={() => setMetodoPago('MERCADO_PAGO')}
-                                        className="w-5 h-5 text-primary focus:ring-primary"
-                                    />
-                                </label>
-                                )}
-
-                                {/* 2. Opción Transferencia */}
-                                <label className="relative flex cursor-pointer items-center justify-between rounded-xl border-2 border-primary/10 bg-white dark:bg-slate-800/50 p-4 transition-all has-[:checked]:border-primary has-[:checked]:bg-primary/5 hover:border-primary/30">
-                                    <div className="flex items-center gap-4">
-                                        <div className="flex p-2 rounded-full bg-primary/10 text-primary"><span className="material-symbols-outlined">account_balance</span></div>
-                                        <div>
-                                            <p className="font-bold text-slate-900 dark:text-white">Transferencia Bancaria</p>
-                                            <p className="text-sm text-slate-500">Transferencia directa a nuestra cuenta</p>
-                                        </div>
-                                    </div>
-                                    <input type="radio" name="payment" value="TRANSFERENCIA" checked={metodoPago === 'TRANSFERENCIA'} onChange={() => setMetodoPago('TRANSFERENCIA')} className="w-5 h-5 text-primary focus:ring-primary" />
-                                </label>
-                                {/* DATOS DE TRANSFERENCIA DINÁMICOS */}
-                                {metodoPago === 'TRANSFERENCIA' && (
-                                    <div className="mt-4 p-6 bg-slate-100 dark:bg-slate-800 rounded-xl border-l-4 border-primary animate-fade-in">
-                                        <h3 className="text-sm font-bold text-primary uppercase tracking-wider mb-4">Datos de la cuenta</h3>
-                                        <div className="space-y-4">
-                                            <div>
-                                                <p className="text-xs text-slate-500 uppercase font-semibold">CBU / CVU</p>
-                                                <p className="font-mono font-medium text-slate-900 dark:text-white">
-                                                    {datosTienda?.cbu || 'Cargando datos...'}
-                                                </p>
-                                            </div>
-                                            <div>
-                                                <p className="text-xs text-slate-500 uppercase font-semibold">Alias</p>
-                                                <p className="font-mono font-medium text-slate-900 dark:text-white">
-                                                    {datosTienda?.alias || 'Cargando datos...'}
-                                                </p>
-                                            </div>
-                                            <p className="text-xs text-slate-500 italic mt-2">
-                                                Enviá el comprobante de pago por WhatsApp con tu número de pedido
-                                                {datosTienda?.nombre ? ` a ${datosTienda.nombre}` : ''}.
-                                            </p>
-                                        </div>
-                                    </div>
-                                )}
-
-                                {/* 3. Opción Efectivo */}
-                                {/* <label className="relative flex cursor-pointer items-center justify-between rounded-xl border-2 border-primary/10 bg-white dark:bg-slate-800/50 p-4 transition-all has-[:checked]:border-primary has-[:checked]:bg-primary/5 hover:border-primary/30">
-                                    <div className="flex items-center gap-4">
-                                        <div className="flex p-2 rounded-full bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400"><span className="material-symbols-outlined">payments</span></div>
-                                        <div>
-                                            <p className="font-bold text-slate-900 dark:text-white">Efectivo al recibir</p>
-                                            <p className="text-sm text-slate-500">Abonás cuando te entregamos el pedido</p>
-                                        </div>
-                                    </div>
-                                    <input type="radio" name="payment" value="EFECTIVO" checked={metodoPago === 'EFECTIVO'} onChange={() => setMetodoPago('EFECTIVO')} className="w-5 h-5 text-primary focus:ring-primary" />
-                                </label>*/}
-
-                            </div>
-                        </section>
-
-                        <div className="mt-8">
-                            {!tieneSesion && carrito.length > 0 && (
-                                <div className="mb-4 rounded-xl border border-primary/20 bg-primary/5 p-4 text-sm text-slate-600 dark:text-slate-300">
-                                    <p className="flex items-center gap-2 font-bold text-slate-900 dark:text-white">
-                                        <span className="material-symbols-outlined text-primary text-[20px]">person_add</span>
-                                        ¿Es tu primera compra?
-                                    </p>
-                                    <p className="mt-1">
-                                        Creá tu cuenta en un solo paso para recibir el seguimiento de tu pedido. Tu carrito queda guardado y volvés acá para confirmar.
-                                    </p>
-                                    <Link to="/login?volver=/checkout" className="mt-2 inline-block font-bold text-primary hover:underline">
-                                        Ya tengo cuenta, ingresar
-                                    </Link>
-                                </div>
-                            )}
-                            <button
-                                onClick={manejarCompra}
-                                disabled={procesando || carrito.length === 0}
-                                className="w-full bg-primary text-white py-4 px-6 rounded-xl font-bold text-lg hover:brightness-105 active:scale-[0.98] transition-all flex justify-center gap-2 shadow-lg shadow-primary/20 disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                                {procesando ? (
-                                    <><span className="material-symbols-outlined animate-spin">sync</span> Procesando...</>
-                                ) : tieneSesion ? (
-                                    <><span className="material-symbols-outlined">lock</span> Pagar de forma segura</>
-                                ) : (
-                                    <><span className="material-symbols-outlined">person_add</span> Crear cuenta y continuar</>
-                                )}
-                            </button>
-                              {metodoPago === 'MERCADO_PAGO' && (
-                                <p className="text-center text-[10px] text-slate-400 mt-3 font-semibold uppercase tracking-widest">
-                                    Serás redirigido a Mercado Pago
-                                </p>
-                            )}
+                {/* RESUMEN */}
+                <section>
+                    <h2 className="mb-3 text-xl font-black">Resumen</h2>
+                    <dl className="space-y-2 text-sm">
+                        <div className="flex justify-between">
+                            <dt className="text-slate-500">Productos</dt>
+                            <dd className="font-medium">{formatPrecio(subtotal)}</dd>
                         </div>
-                    </div>
-                </div>
-                {/* MODAL ÉXITO DE PEDIDO POR TRANSFERENCIA */}
-                {pedidoTransferenciaExito && (
-                    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-                        <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 max-w-lg w-full shadow-2xl border border-slate-100 dark:border-slate-800 text-center relative overflow-hidden animate-scale-up">
-
-                            {/* Decoración superior */}
-                            <div className="w-20 h-20 bg-green-100 dark:bg-green-950/50 text-green-600 dark:text-green-400 rounded-full flex items-center justify-center mx-auto mb-4">
-                                <span className="material-symbols-outlined text-4xl">check_circle</span>
+                        {costoEnvio > 0 && (
+                            <div className="flex justify-between">
+                                <dt className="text-slate-500">Envío</dt>
+                                <dd className="font-medium">{formatPrecio(costoEnvio)}</dd>
                             </div>
-
-                            <span className="inline-block px-3 py-1 bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 font-bold text-xs rounded-full uppercase tracking-wider mb-2">
-                                Paso final: Transferencia
-                            </span>
-
-                            <h3 className="text-2xl font-black text-slate-900 dark:text-white mb-1">
-                                ¡Pedido #{pedidoTransferenciaExito.id} generado!
-                            </h3>
-                            <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
-                                Transferí el total para que podamos preparar tu compra.
-                            </p>
-
-                            {/* Tarjeta con los datos bancarios */}
-                            <div className="bg-slate-50 dark:bg-slate-800/80 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 text-left space-y-3.5 mb-6">
-                                <div className="flex justify-between items-center pb-2 border-b border-slate-200 dark:border-slate-700">
-                                    <span className="text-xs uppercase font-bold text-slate-400">Total a transferir</span>
-                                    <span className="text-xl font-black text-primary">
-                                        {formatPrice(pedidoTransferenciaExito.total)}
-                                    </span>
-                                </div>
-
-                                {/* CBU */}
-                                <div>
-                                    <div className="flex justify-between items-center mb-1">
-                                        <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">CBU / CVU</span>
-                                        <button
-                                            type="button"
-                                            onClick={() => copiarAlPortapapeles(datosTienda?.cbu, 'cbu')}
-                                            className="text-xs font-bold text-primary hover:underline flex items-center gap-1"
-                                        >
-                                            <span className="material-symbols-outlined text-[15px]">
-                                                {copiadoCampo === 'cbu' ? 'done' : 'content_copy'}
-                                            </span>
-                                            {copiadoCampo === 'cbu' ? '¡Copiado!' : 'Copiar CBU'}
-                                        </button>
-                                    </div>
-                                    <p className="font-mono text-sm bg-white dark:bg-slate-900 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 font-bold text-slate-800 dark:text-slate-100 select-all break-all">
-                                        {datosTienda?.cbu || 'No disponible'}
-                                    </p>
-                                </div>
-
-                                {/* Alias */}
-                                <div>
-                                    <div className="flex justify-between items-center mb-1">
-                                        <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Alias</span>
-                                        <button
-                                            type="button"
-                                            onClick={() => copiarAlPortapapeles(datosTienda?.alias, 'alias')}
-                                            className="text-xs font-bold text-primary hover:underline flex items-center gap-1"
-                                        >
-                                            <span className="material-symbols-outlined text-[15px]">
-                                                {copiadoCampo === 'alias' ? 'done' : 'content_copy'}
-                                            </span>
-                                            {copiadoCampo === 'alias' ? '¡Copiado!' : 'Copiar Alias'}
-                                        </button>
-                                    </div>
-                                    <p className="font-mono text-sm bg-white dark:bg-slate-900 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 font-bold text-slate-800 dark:text-slate-100 select-all">
-                                        {datosTienda?.alias || 'No disponible'}
-                                    </p>
-                                </div>
+                        )}
+                        {costoServicio > 0 && (
+                            <div className="flex justify-between">
+                                <dt className="text-slate-500">Cargo de servicio</dt>
+                                <dd className="font-medium">{formatPrecio(costoServicio)}</dd>
                             </div>
-
-                            {/* Botones de acción */}
-                            <div className="space-y-2.5">
-                                <a
-                                    href={generarLinkWhatsapp(pedidoTransferenciaExito.id, pedidoTransferenciaExito.total)}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="w-full bg-[#25D366] hover:bg-[#20ba59] text-white py-3.5 px-6 rounded-xl font-bold flex items-center justify-center gap-2 shadow-lg shadow-green-500/20 transition-all hover:-translate-y-0.5 text-base"
-                                >
-                                    <span className="material-symbols-outlined text-2xl">chat</span>
-                                    Enviar comprobante por WhatsApp
-                                </a>
-
-                                <button
-                                    type="button"
-                                    onClick={() => navigate('/mis-pedidos')}
-                                    className="w-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 py-3 rounded-xl font-bold text-sm transition-colors"
-                                >
-                                    Ir a Mis Pedidos
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                )}
+                        )}
+                    </dl>
+                </section>
             </main>
-        </div>
+
+            {/* Total y botón fijos abajo */}
+            <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95">
+                <div className="mx-auto max-w-2xl px-4 py-3">
+                    <div className="mb-2 flex items-end justify-between">
+                        <span className="text-lg font-black">Total</span>
+                        <span className="text-2xl font-black tabular-nums">{formatPrecio(totalFinal)}</span>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={manejarCompra}
+                        disabled={!puedeConfirmar}
+                        className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary text-base font-bold text-white shadow-lg shadow-primary/25 transition-all active:scale-[0.98] disabled:bg-slate-300 disabled:text-slate-600 disabled:shadow-none dark:disabled:bg-slate-700 dark:disabled:text-slate-400"
+                    >
+                        {procesando && <span className="material-symbols-outlined animate-spin">sync</span>}
+                        {textoBoton}
+                    </button>
+                </div>
+            </div>
+        </>
     );
 };

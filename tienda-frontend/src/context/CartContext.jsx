@@ -153,6 +153,14 @@ export const CartProvider = ({ children }) => {
         const precioReal = item.esOferta ? item.precioOferta : item.precio;
         return acc + (precioReal * item.cantidad);
     }, 0);
+    // Lo que se ahorra el cliente por las ofertas (precio de lista - precio pagado)
+    const ahorroTotal = carrito.reduce((acc, item) => {
+        if (!item.esOferta) return acc;
+        return acc + Math.max(0, (item.precio - item.precioOferta) * item.cantidad);
+    }, 0);
+
+    // Unidades de un producto que ya están en el carrito (0 si no está)
+    const cantidadEnCarrito = (id) => carrito.find((item) => item.id === id)?.cantidad || 0;
 
     return (
         <CartContext.Provider value={{ 
@@ -163,6 +171,8 @@ export const CartProvider = ({ children }) => {
             vaciarCarrito, 
             cantidadTotal, 
             subtotal,
+            ahorroTotal,
+            cantidadEnCarrito,
             sincronizarPreciosCarrito,
             notificacionesPrecio,
             limpiarNotificacionesPrecio

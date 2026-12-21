@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { ProductCard } from '../../components/store/ProductCard';
 import { CategoriaCard } from '../../components/store/CategoriaCard';
 import { HeroSection } from '../../components/store/HeroSection';
+import { OfertasDelDia } from '../../components/store/OfertasDelDia';
 import { fetchConToken, traerCatalogoPaginado } from '../../services/api'; 
 
 // Recibimos tiendaSlug como propiedad desde App.jsx
@@ -236,6 +237,10 @@ export const Storefront = ({ tiendaSlug }) => {
                     onVerOfertas={verSoloOfertas}
                     onVerTodo={verCatalogoCompleto}
                 />
+            )}
+
+            {!busquedaURL && !categoriaSeleccionada && !mostrarSoloOfertas && (
+                <OfertasDelDia tiendaSlug={tiendaSlug} />
             )}
 
             <div className="mb-4 sm:mb-6 flex flex-col gap-3 sm:gap-4" id="seccion-catalogo">

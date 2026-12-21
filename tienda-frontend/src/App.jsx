@@ -26,7 +26,9 @@ import PantallaHistorialStock from './pages/admin/PantallaHistorialStock';
 import { Navbar } from './components/layout/Navbar';
 import { MobileNav } from './components/layout/MobileNav';
 import { Storefront } from './pages/store/Storefront'; 
-import { PantallaCheckout } from './pages/store/PantallaCheckout'; 
+import { PantallaCheckout } from './pages/store/PantallaCheckout';
+import { PantallaCarrito } from './pages/store/PantallaCarrito';
+import { BarraCarrito } from './components/store/BarraCarrito';
 import { PantallaResultadoPago } from './pages/store/PantallaResultadoPago';
 import { PantallaPerfilProduct } from './pages/store/PantallaPerfilProduct';
 import { FavoritesProvider } from './context/FavoritesContext';
@@ -138,14 +140,24 @@ const AdminLayout = ({ children }) => {
 // ========================================================
 // 3. LAYOUT DE LA TIENDA (Público)
 // ========================================================
-const StoreLayout = ({ children, tiendaSlug }) => {
+// conBarraCarrito: muestra abajo el total y "Ver mi carrito" (pantallas donde se eligen productos).
+// soloContenido: carrito y pago, que tienen su propio encabezado y botón fijo abajo (como una app).
+const StoreLayout = ({ children, tiendaSlug, conBarraCarrito = false, soloContenido = false }) => {
+  if (soloContenido) {
+    return (
+      <div className="relative flex min-h-screen flex-col bg-background-light dark:bg-background-dark text-slate-900 dark:text-slate-100 font-display">
+        <PantallaSegura>{children}</PantallaSegura>
+      </div>
+    );
+  }
   return (
     <div className="relative flex min-h-screen flex-col bg-background-light dark:bg-background-dark text-slate-900 dark:text-slate-100 font-display">
       <Navbar tiendaSlug={tiendaSlug} />
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 lg:px-8">
         <PantallaSegura>{children}</PantallaSegura>
       </main>
-      <MobileNav /> 
+      {conBarraCarrito && <BarraCarrito />}
+      <MobileNav />
     </div>
   );
 };
@@ -168,11 +180,12 @@ function App() {
           <PantallaSegura>
           <Routes>
             {/* Pasamos el subdominio como prop para que hagan los fetch */}
-            <Route path="/" element={<StoreLayout tiendaSlug={subdominio}><Storefront tiendaSlug={subdominio} /></StoreLayout>} />
-            <Route path="/producto/:id" element={<StoreLayout tiendaSlug={subdominio}><PantallaPerfilProduct tiendaSlug={subdominio} /></StoreLayout>} />
-            <Route path="/favoritos" element={<StoreLayout tiendaSlug={subdominio}><PantallaFavoritos /></StoreLayout>} />
-            {/* ✅ ASÍ DEBE QUEDAR */}
-            <Route path="/checkout" element={<StoreLayout tiendaSlug={subdominio}><PantallaCheckout tiendaSlug={subdominio} /></StoreLayout>} />
+            {/* Flujo de compra: 1) elegir productos  2) barra con total  3) /carrito  4) /checkout (pago) */}
+            <Route path="/" element={<StoreLayout tiendaSlug={subdominio} conBarraCarrito><Storefront tiendaSlug={subdominio} /></StoreLayout>} />
+            <Route path="/producto/:id" element={<StoreLayout tiendaSlug={subdominio} conBarraCarrito><PantallaPerfilProduct tiendaSlug={subdominio} /></StoreLayout>} />
+            <Route path="/favoritos" element={<StoreLayout tiendaSlug={subdominio} conBarraCarrito><PantallaFavoritos /></StoreLayout>} />
+            <Route path="/carrito" element={<StoreLayout tiendaSlug={subdominio} soloContenido><PantallaCarrito tiendaSlug={subdominio} /></StoreLayout>} />
+            <Route path="/checkout" element={<StoreLayout tiendaSlug={subdominio} soloContenido><PantallaCheckout tiendaSlug={subdominio} /></StoreLayout>} />
             <Route path="/mis-pedidos" element={<StoreLayout tiendaSlug={subdominio}><PantallaMisPedidos tiendaSlug={subdominio} /></StoreLayout>} />
             
             <Route path="/login" element={<PantallaLoginCliente tiendaSlug={subdominio} />} />
