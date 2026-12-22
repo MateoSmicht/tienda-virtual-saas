@@ -21,6 +21,12 @@ services:
       FRONTEND_URL: ${FRONTEND_URL:-https://lumatosystem.com.ar}
       APP_BASE_DOMAIN: ${APP_BASE_DOMAIN:-lumatosystem.com.ar}
       APP_BASE_SCHEME: ${APP_BASE_SCHEME:-https}
+      # Envío de mails (recuperar contraseña y aviso de pedido nuevo). Los datos van en el .env, nunca acá.
+      # Con Gmail la clave es una "contraseña de aplicación", no la de la cuenta.
+      SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:-smtp.gmail.com}
+      SPRING_MAIL_PORT: ${SPRING_MAIL_PORT:-587}
+      SPRING_MAIL_USERNAME: ${SPRING_MAIL_USERNAME:-}
+      SPRING_MAIL_PASSWORD: ${SPRING_MAIL_PASSWORD:-}
     restart: always
     depends_on:
       db:
