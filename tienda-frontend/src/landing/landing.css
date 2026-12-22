@@ -19,3 +19,7 @@ html {
 summary::-webkit-details-marker {
   display: none;
 }
+
+/* Títulos parejos y sin palabras sueltas al final */
+h1, h2, h3 { text-wrap: balance; }
+p, li, summary { text-wrap: pretty; }
