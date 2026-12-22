@@ -20,7 +20,7 @@ public interface PedidoService {
     void eliminarPedido(Long id);
     List<Pedido> obtenerPedidosPorRangoDeFechas(LocalDateTime inicio, LocalDateTime fin);
     List<Pedido> obtenerUltimos5Pedidos();
-    Page<Pedido> obtenerPedidosPaginadosYFiltrados(int page, int size, EstadoPedido estado, LocalDateTime inicio, LocalDateTime fin);
+    Page<Pedido> obtenerPedidosPaginadosYFiltrados(int page, int size, EstadoPedido estado, boolean soloWeb, boolean conAlerta, LocalDateTime inicio, LocalDateTime fin);
     List<NotificacionPedidoDTO> obtenerUltimasNotificaciones();
     List<Pedido> obtenerPedidosDeUsuario(Long usuarioId);
     Pedido eliminarItemYRecalcular(Long pedidoId, Long productoId);

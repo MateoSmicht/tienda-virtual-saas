@@ -1,7 +1,6 @@
 package lumato.desarrolo.tiendavirtual.repository;
 
 import jakarta.persistence.LockModeType;
-import lumato.desarrolo.tiendavirtual.dto.ProductoStatDTO;
 import lumato.desarrolo.tiendavirtual.model.Pedido;
 import lumato.desarrolo.tiendavirtual.model.enums.EstadoPedido;
 import lumato.desarrolo.tiendavirtual.model.enums.MetodoPago;
@@ -49,11 +48,15 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
 
     @Query("SELECT p FROM Pedido p WHERE p.negocio.id = :negocioId " +
             "AND (:estado IS NULL OR p.estado = :estado) " +
+            "AND (:soloWeb = false OR p.cajaId IS NULL) " +
+            "AND (:conAlerta = false OR p.alertaPago IS NOT NULL) " +
             "AND (cast(:inicio as date) IS NULL OR p.fechaPedido >= :inicio) " +
             "AND (cast(:fin as date) IS NULL OR p.fechaPedido <= :fin) " +
             "ORDER BY p.fechaPedido DESC")
     Page<Pedido> buscarPedidosConFiltrosMultiTenant(
             @Param("estado") EstadoPedido estado,
+            @Param("soloWeb") boolean soloWeb,
+            @Param("conAlerta") boolean conAlerta,
             @Param("inicio") LocalDateTime inicio,
             @Param("fin") LocalDateTime fin,
             @Param("negocioId") Long negocioId,
@@ -61,61 +64,30 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
     );
 
 
-    @Query("SELECT COALESCE(SUM(p.total), 0) FROM Pedido p WHERE p.negocio.id = :negocioId AND p.fechaPedido >= :inicio AND p.fechaPedido <= :fin AND p.estado != 'CANCELADO'")
-    Double sumIngresosEntreFechas(
-            @Param("inicio") LocalDateTime inicio,
-            @Param("fin") LocalDateTime fin,
-            @Param("negocioId") Long negocioId
-    );
+    String COBRADO = "p.estado IN (lumato.desarrolo.tiendavirtual.model.enums.EstadoPedido.PAGADO, " +
+            "lumato.desarrolo.tiendavirtual.model.enums.EstadoPedido.ENTREGADO) ";
 
-    @Query("SELECT COALESCE(SUM(COALESCE(p.costoEnvio, 0)), 0) FROM Pedido p WHERE p.negocio.id = :negocioId AND p.fechaPedido >= :inicio AND p.fechaPedido <= :fin AND p.estado != 'CANCELADO'")
-    Double sumCostoEnvioEntreFechas(
-            @Param("inicio") LocalDateTime inicio,
-            @Param("fin") LocalDateTime fin,
-            @Param("negocioId") Long negocioId
-    );
+    // [id, fecha, total, método de pago, cajaId, envío, servicio]
+    @Query("SELECT p.id, p.fechaPedido, p.total, p.metodoPago, p.cajaId, p.costoEnvio, p.costoServicio FROM Pedido p " +
+            "WHERE p.negocio.id = :negocioId AND p.fechaPedido >= :inicio AND p.fechaPedido <= :fin AND " + COBRADO)
+    List<Object[]> ventasCobradas(@Param("inicio") LocalDateTime inicio, @Param("fin") LocalDateTime fin, @Param("negocioId") Long negocioId);
 
-    @Query("SELECT COALESCE(SUM(COALESCE(p.costoServicio, 0)), 0) FROM Pedido p WHERE p.negocio.id = :negocioId AND p.fechaPedido >= :inicio AND p.fechaPedido <= :fin AND p.estado != 'CANCELADO'")
-    Double sumCostoServicioEntreFechas(
-            @Param("inicio") LocalDateTime inicio,
-            @Param("fin") LocalDateTime fin,
-            @Param("negocioId") Long negocioId
-    );
+    @Query("SELECT MIN(p.fechaPedido) FROM Pedido p WHERE p.negocio.id = :negocioId AND " + COBRADO)
+    LocalDateTime fechaPrimeraVenta(@Param("negocioId") Long negocioId);
 
-    @Query("SELECT COALESCE(SUM(COALESCE(p.costoEnvio, 0)), 0) FROM Pedido p WHERE p.negocio.id = :negocioId AND p.estado != 'CANCELADO'")
-    Double sumCostoEnvioHistorico(@Param("negocioId") Long negocioId);
+    @Query("SELECT COUNT(p) FROM Pedido p WHERE p.negocio.id = :negocioId AND p.cajaId IS NULL " +
+            "AND p.estado = lumato.desarrolo.tiendavirtual.model.enums.EstadoPedido.PAGADO")
+    long contarPedidosWebPorPreparar(@Param("negocioId") Long negocioId);
 
-    @Query("SELECT COALESCE(SUM(COALESCE(p.costoServicio, 0)), 0) FROM Pedido p WHERE p.negocio.id = :negocioId AND p.estado != 'CANCELADO'")
-    Double sumCostoServicioHistorico(@Param("negocioId") Long negocioId);
+    // Los de Mercado Pago no: se confirman o se cancelan solos. [cantidad, total]
+    @Query("SELECT COUNT(p), COALESCE(SUM(p.total), 0) FROM Pedido p WHERE p.negocio.id = :negocioId AND p.cajaId IS NULL " +
+            "AND p.estado = lumato.desarrolo.tiendavirtual.model.enums.EstadoPedido.PENDIENTE " +
+            "AND p.metodoPago <> lumato.desarrolo.tiendavirtual.model.enums.MetodoPago.MERCADO_PAGO")
+    List<Object[]> pedidosWebPorCobrar(@Param("negocioId") Long negocioId);
 
-    // Cantidad de ventas acotada al negocio
-    @Query("SELECT COUNT(p) FROM Pedido p WHERE p.negocio.id = :negocioId AND p.fechaPedido >= :inicio AND p.fechaPedido <= :fin AND p.estado != 'CANCELADO'")
-    Long countPedidosEntreFechas(
-            @Param("inicio") LocalDateTime inicio,
-            @Param("fin") LocalDateTime fin,
-            @Param("negocioId") Long negocioId
-    );
-
-
-    @Query("SELECT p.fechaPedido, p.total FROM Pedido p WHERE p.negocio.id = :negocioId AND p.fechaPedido >= :inicio AND p.fechaPedido <= :fin AND p.estado != 'CANCELADO'")
-    List<Object[]> findVentasParaGrafico(
-            @Param("inicio") LocalDateTime inicio,
-            @Param("fin") LocalDateTime fin,
-            @Param("negocioId") Long negocioId
-    );
-
-    @Query("SELECT new lumato.desarrolo.tiendavirtual.dto.ProductoStatDTO(" +
-            "d.producto.nombre, " +
-            "SUM(CAST(d.cantidad AS long)), " +
-            "SUM(d.cantidad * d.precioUnitario), " +
-            "MAX(d.pedido.fechaPedido)) " +
-            "FROM DetallePedido d " +
-            "WHERE d.pedido.negocio.id = :negocioId AND d.producto.id = :productoId AND d.pedido.estado = lumato.desarrolo.tiendavirtual.model.enums.EstadoPedido.PAGADO " +
-            "GROUP BY d.producto.id, d.producto.nombre")
-    Optional<ProductoStatDTO> obtenerEstadisticasHistoricasPorProducto(
-            @Param("productoId") Long productoId,
-            @Param("negocioId") Long negocioId
-    );
+    @Query("SELECT COUNT(p) FROM Pedido p WHERE p.negocio.id = :negocioId AND p.alertaPago IS NOT NULL AND p.fechaPedido >= :desde " +
+            "AND p.estado <> lumato.desarrolo.tiendavirtual.model.enums.EstadoPedido.ENTREGADO")
+    long contarCobrosParaRevisar(@Param("desde") LocalDateTime desde, @Param("negocioId") Long negocioId);
 
     // ==========================================
     // MERCADO PAGO

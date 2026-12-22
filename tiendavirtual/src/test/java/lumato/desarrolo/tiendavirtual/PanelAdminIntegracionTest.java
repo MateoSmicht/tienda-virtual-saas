@@ -81,6 +81,19 @@ class PanelAdminIntegracionTest {
     // ---------- Productos ----------
 
     @Test
+    void cadaVenta_guardaElCostoQueTeniaElProducto() throws Exception {
+        abrirCaja();
+        Pedido pedido = vender("EFECTIVO", 1);
+        cambiarEstado(pedido, "PENDIENTE").andExpect(status().isOk()); // solo así se puede editar
+        Producto otro = crearProducto(1000.0, 10);
+        pedir(post("/api/pedidos/" + pedido.getId() + "/items?productoId=" + otro.getId() + "&cantidad=1"), admin, Map.of())
+                .andExpect(status().isOk());
+
+        assertEquals(List.of(500.0, 500.0), jdbc.queryForList(
+                "SELECT costo_unitario FROM detalle_pedidos WHERE pedido_id = ?", Double.class, pedido.getId()));
+    }
+
+    @Test
     void elMismoCodigo_sirveEnDosTiendas_peroNoSeRepiteEnUna() throws Exception {
         String codigo = UUID.randomUUID().toString();
         altaProducto(admin, subcategoria, codigo).andExpect(status().is2xxSuccessful());

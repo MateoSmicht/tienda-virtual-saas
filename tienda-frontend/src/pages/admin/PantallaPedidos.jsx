@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import ModalNuevoPedido from './ModalNuevoPedido';
 import { fetchConToken, obtenerCajaActual } from '../../services/api';
 import { linkWhatsapp, telefonoParaWhatsapp } from '../../utils/telefono';
@@ -14,7 +15,10 @@ const PantallaPedidos = () => {
   const [busqueda, setBusqueda] = useState('');
   const [fechaInicio, setFechaInicio] = useState('');
   const [fechaFin, setFechaFin] = useState('');
-  const [estadoFiltro, setEstadoFiltro] = useState('');
+  // Inicio enlaza acá con filtros puestos (?estado=PAGADO&origen=web) o para vender directo (?vender=1)
+  const [parametros] = useSearchParams();
+  const [estadoFiltro, setEstadoFiltro] = useState(parametros.get('estado') || '');
+  const [origenFiltro, setOrigenFiltro] = useState(parametros.get('alerta') ? 'alerta' : parametros.get('origen') || '');
   const [paginaActual, setPaginaActual] = useState(0);
   const [totalPaginas, setTotalPaginas] = useState(0);
   const [totalElementos, setTotalElementos] = useState(0);
@@ -48,6 +52,8 @@ const PantallaPedidos = () => {
       let urlPedidos = `/pedidos?page=${nroPagina}&size=10`;
       if (fechaInicio && fechaFin) urlPedidos += `&fechaInicio=${fechaInicio}&fechaFin=${fechaFin}`;
       if (estadoFiltro) urlPedidos += `&estado=${estadoFiltro}`;
+      if (origenFiltro === 'web') urlPedidos += '&soloWeb=true';
+      if (origenFiltro === 'alerta') urlPedidos += '&conAlerta=true';
 
       const resPedidos = await fetchConToken(urlPedidos);
       const dataPedidos = await resPedidos.json();
@@ -77,18 +83,19 @@ const PantallaPedidos = () => {
 
     // Limpiamos el temporizador si el admin cambia de pantalla
     return () => clearInterval(intervalo);
-  }, [fechaInicio, fechaFin, estadoFiltro, paginaActual, busqueda, pedidoSeleccionado]);
+  }, [fechaInicio, fechaFin, estadoFiltro, origenFiltro, paginaActual, busqueda, pedidoSeleccionado]);
 
   useEffect(() => {
     if ((fechaInicio && fechaFin) || (!fechaInicio && !fechaFin)) {
       cargarDatos(0);
     }
-  }, [fechaInicio, fechaFin, estadoFiltro]);
+  }, [fechaInicio, fechaFin, estadoFiltro, origenFiltro]);
 
   useEffect(() => {
     const verificarCaja = async () => {
       const caja = await obtenerCajaActual(idUsuario);
       setCajaAbierta(caja !== null);
+      if (caja !== null && parametros.get('vender')) setMostrarModalNuevo(true);
     };
     verificarCaja();
 
@@ -372,13 +379,22 @@ const PantallaPedidos = () => {
             <span className="material-symbols-outlined absolute right-3 top-2.5 text-slate-400 pointer-events-none">expand_more</span>
           </div>
 
+          <div className="w-full md:w-48 relative">
+            <select aria-label="Origen" value={origenFiltro} onChange={(e) => setOrigenFiltro(e.target.value)} className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl outline-none text-sm font-bold text-slate-700 dark:text-slate-200 appearance-none focus:border-teal-500 transition-colors">
+              <option value="">Local y online</option>
+              <option value="web">Solo tienda online</option>
+              <option value="alerta">Cobros a revisar</option>
+            </select>
+            <span className="material-symbols-outlined absolute right-3 top-2.5 text-slate-400 pointer-events-none">expand_more</span>
+          </div>
+
           <div className="relative flex-1 w-full">
             <span className="material-symbols-outlined absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400 text-lg pointer-events-none">search</span>
             <input type="text" placeholder="Buscar por ID o cliente (En esta página)..." value={busqueda} onChange={(e) => setBusqueda(e.target.value)} className="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl outline-none text-sm font-medium text-slate-700 dark:text-white focus:border-teal-500 transition-colors" />
           </div>
 
-          {(fechaInicio || fechaFin || estadoFiltro || busqueda) && (
-            <button onClick={() => { setFechaInicio(''); setFechaFin(''); setEstadoFiltro(''); setBusqueda(''); }} className="px-4 py-2.5 text-sm font-bold text-slate-500 hover:text-red-500 bg-slate-100 hover:bg-red-50 dark:bg-slate-800 rounded-xl transition-colors flex items-center gap-1">
+          {(fechaInicio || fechaFin || estadoFiltro || origenFiltro || busqueda) && (
+            <button onClick={() => { setFechaInicio(''); setFechaFin(''); setEstadoFiltro(''); setOrigenFiltro(''); setBusqueda(''); }} className="px-4 py-2.5 text-sm font-bold text-slate-500 hover:text-red-500 bg-slate-100 hover:bg-red-50 dark:bg-slate-800 rounded-xl transition-colors flex items-center gap-1">
               <span className="material-symbols-outlined text-[18px]">close</span> Limpiar
             </button>
           )}

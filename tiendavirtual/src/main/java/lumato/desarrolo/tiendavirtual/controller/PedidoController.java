@@ -52,6 +52,8 @@ public class PedidoController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(required = false) EstadoPedido estado,
+            @RequestParam(defaultValue = "false") boolean soloWeb,
+            @RequestParam(defaultValue = "false") boolean conAlerta,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaInicio,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaFin) {
 
@@ -59,7 +61,7 @@ public class PedidoController {
         LocalDateTime inicio = (fechaInicio != null) ? fechaInicio.atStartOfDay() : null;
         LocalDateTime fin = (fechaFin != null) ? fechaFin.atTime(23, 59, 59) : null;
 
-        Page<Pedido> pedidos = pedidoService.obtenerPedidosPaginadosYFiltrados(page, size, estado, inicio, fin);
+        Page<Pedido> pedidos = pedidoService.obtenerPedidosPaginadosYFiltrados(page, size, estado, soloWeb, conAlerta, inicio, fin);
 
         return ResponseEntity.ok(pedidos);
     }

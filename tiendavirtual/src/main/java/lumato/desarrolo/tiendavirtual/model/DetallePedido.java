@@ -18,6 +18,11 @@ public class DetallePedido {
 
     private Double precioUnitario;
 
+    // Lo que le costaba al local cuando lo vendió: así la ganancia no cambia si después aumenta el proveedor.
+    // Vacío si el producto no tenía costo cargado. Es un dato interno: no sale en la API
+    @JsonIgnore
+    private Double costoUnitario;
+
     // Relación con el producto físico
     @ManyToOne
     @JoinColumn(name = "producto_id", nullable = false)
@@ -34,5 +39,11 @@ public class DetallePedido {
     private Negocio negocio;
 
     public DetallePedido() {}
+
+    /** Toma el costo que el producto tiene en este momento. */
+    public void guardarCosto() {
+        Double costo = producto.getPpp();
+        this.costoUnitario = costo != null && costo > 0 ? costo : null;
+    }
 
 }

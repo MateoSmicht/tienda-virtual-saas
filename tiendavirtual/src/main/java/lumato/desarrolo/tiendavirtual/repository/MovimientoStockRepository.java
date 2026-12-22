@@ -61,4 +61,11 @@ public interface MovimientoStockRepository extends JpaRepository<MovimientoStock
     @Query("SELECT m FROM MovimientoStock m JOIN FETCH m.producto p JOIN FETCH m.proveedor " +
            "WHERE m.proveedor IS NOT NULL AND p.proveedor IS NULL ORDER BY m.fecha DESC, m.id DESC")
     List<MovimientoStock> comprasConProveedorDeProductosSinProveedor();
+
+    // Con stock y costo, y cuyo último movimiento (venta o ingreso) fue antes de la fecha.
+    // [productoId, nombre, stock, costo, último movimiento]
+    @Query("SELECT p.id, p.nombre, p.stock, p.ppp, MAX(m.fecha) FROM MovimientoStock m JOIN m.producto p " +
+            "WHERE p.negocio.id = :negocioId AND p.controlarStock = true AND p.stock > 0 AND p.ppp > 0 " +
+            "GROUP BY p.id, p.nombre, p.stock, p.ppp HAVING MAX(m.fecha) < :desde")
+    List<Object[]> productosSinMovimientoDesde(@Param("desde") LocalDateTime desde, @Param("negocioId") Long negocioId);
 }

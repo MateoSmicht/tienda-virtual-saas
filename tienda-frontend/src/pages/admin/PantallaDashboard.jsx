@@ -1,308 +1,203 @@
-import { useState, useEffect } from 'react';
-import { fetchConToken } from '../../services/api';
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { fetchConToken, obtenerCajaActual } from '../../services/api';
+import { fechaIso, haceDias, NOMBRE_PAGO, numero, pesos, pesosCortos, porcentaje } from '../../utils/formato';
+import { Metrica } from '../../components/admin/metricas/Metrica';
+import { ErrorDeCarga, SinDatos, Tarjeta } from '../../components/admin/metricas/Tarjeta';
+import { GraficoColumnas } from '../../components/admin/metricas/GraficoColumnas';
+import { lecturaDeVentas } from '../../components/admin/metricas/lecturas';
+
+const REFRESCO_MS = 60000;
+
+const pedir = async (ruta) => {
+  const res = await fetchConToken(ruta);
+  if (!res.ok) throw new Error(`${ruta}: ${res.status}`);
+  return res.json();
+};
+
+const ESTADOS = {
+  PENDIENTE: 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300',
+  PAGADO: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300',
+  ENTREGADO: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
+  CANCELADO: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300',
+};
+
+const plural = (n, uno, varios) => `${numero(n)} ${n === 1 ? uno : varios}`;
+
+const tareasDe = ({ porPreparar, porCobrar, montoPorCobrar, cobrosParaRevisar }) => [
+  cobrosParaRevisar > 0 && {
+    icono: 'warning', color: 'text-red-600 dark:text-red-400', ruta: '/pedidos?alerta=1',
+    texto: plural(cobrosParaRevisar, 'cobro de Mercado Pago para revisar', 'cobros de Mercado Pago para revisar'),
+  },
+  porPreparar > 0 && {
+    icono: 'package_2', color: 'text-teal-600 dark:text-teal-400', ruta: '/pedidos?estado=PAGADO&origen=web',
+    texto: plural(porPreparar, 'pedido online pagado para entregar', 'pedidos online pagados para entregar'),
+  },
+  porCobrar > 0 && {
+    icono: 'hourglass_top', color: 'text-amber-600 dark:text-amber-400', ruta: '/pedidos?estado=PENDIENTE&origen=web',
+    texto: `${plural(porCobrar, 'pedido online espera', 'pedidos online esperan')} que confirmes el pago (${pesos(montoPorCobrar)})`,
+  },
+].filter(Boolean);
+
+const alcance = ({ stock, diasRestantes }) => {
+  if (stock === 0) return 'Agotado';
+  if (diasRestantes === 0) return 'Se termina hoy';
+  return `Alcanza para ${plural(diasRestantes, 'día', 'días')}`;
+};
 
 const PantallaDashboard = () => {
-  // Estados para los datos limpios que vienen del backend
-  const [kpis, setKpis] = useState({ ingresosMes: 0, ventasHoy: 0 });
-  const [datosGrafico, setDatosGrafico] = useState([]);
-  const [topProductos, setTopProductos] = useState([]);
-  const [ofertasActivas, setOfertasActivas] = useState(0);
-  const [ultimosPedidos, setUltimosPedidos] = useState([]);
-  
-  const [cargando, setCargando] = useState(true);
-  const [puntoHover, setPuntoHover] = useState(null);
+  const [datos, setDatos] = useState(null);
+  const [error, setError] = useState(false);
 
-  useEffect(() => {
-    const cargarDashboard = async () => {
-      try {
-        // Calculamos las fechas para los últimos 7 días (Horario local seguro)
-        const formatearFechaLocal = (d) => {
-          const year = d.getFullYear();
-          const month = String(d.getMonth() + 1).padStart(2, '0');
-          const day = String(d.getDate()).padStart(2, '0');
-          return `${year}-${month}-${day}`;
-        };
-
-        const hoy = new Date();
-        const hace7Dias = new Date();
-        hace7Dias.setDate(hoy.getDate() - 6);
-
-        const strHoy = formatearFechaLocal(hoy);
-        const strHace7 = formatearFechaLocal(hace7Dias);
-
-        // ✅ CORREGIDO: Destructuramos con los nombres correctos
-        const [resKpis, resGrafico, resTop, cantidadOfertas, resPedidos] = await Promise.all([
-          fetchConToken('/estadisticas/kpis').then(r => r.json()),
-          fetchConToken(`/estadisticas/grafico?fechaInicio=${strHace7}&fechaFin=${strHoy}`).then(r => r.json()),
-          fetchConToken(`/estadisticas/top-productos?fechaInicio=${strHace7}&fechaFin=${strHoy}`).then(r => r.json()),
-          fetchConToken('/productos/ofertas/cantidad').then(r => r.json()), 
-          fetchConToken('/pedidos/recientes').then(r => r.json()) 
-        ]);
-
-        // Seteamos los estados directamente con la info procesada
-        setKpis(resKpis);
-        setDatosGrafico(resGrafico);
-        setTopProductos(resTop.slice(0, 4)); 
-        
-        setOfertasActivas(cantidadOfertas);
-
-        const arrayPedidos = resPedidos.content || resPedidos || [];
-        const pedidosOrdenados = arrayPedidos
-          .sort((a, b) => new Date(b.fechaPedido) - new Date(a.fechaPedido))
-          .slice(0, 5);
-          
-        setUltimosPedidos(pedidosOrdenados);
-
-      } catch (err) {
-        console.error("Error cargando datos del dashboard:", err);
-      } finally {
-        setCargando(false);
-      }
-    };
-
-    cargarDashboard();
+  const cargar = useCallback(async () => {
+    try {
+      const [inicio, semana, pedidos, caja] = await Promise.all([
+        pedir('/estadisticas/inicio'),
+        pedir(`/estadisticas/periodo?desde=${fechaIso(haceDias(6))}&hasta=${fechaIso(new Date())}`),
+        pedir('/pedidos/recientes'),
+        obtenerCajaActual(),
+      ]);
+      setDatos({ inicio, semana, pedidos: pedidos.content || pedidos, caja });
+      setError(false);
+    } catch (e) {
+      console.error('Error cargando el inicio:', e);
+      setError(true);
+    }
   }, []);
 
-  // ==========================================
-  // LÓGICA DEL GRÁFICO (Solo SVG, sin cálculos pesados)
-  // ==========================================
-  const maxValor = Math.max(...datosGrafico.map(d => d.venta), 0);
-  const maxVenta = maxValor > 0 ? maxValor * 1.2 : 100;
-  const totalSemana = datosGrafico.reduce((acc, d) => acc + (d.venta || 0), 0);
+  useEffect(() => {
+    const primera = setTimeout(cargar, 0);
+    const intervalo = setInterval(() => { if (!document.hidden) cargar(); }, REFRESCO_MS);
+    return () => { clearTimeout(primera); clearInterval(intervalo); };
+  }, [cargar]);
 
-  const chartWidth = 700;
-  const chartHeight = 180;
-  const offsetX = 60; 
-  const offsetY = 20; 
-
-  const puntosGrafico = datosGrafico.map((d, index) => {
-    const divisor = Math.max(datosGrafico.length - 1, 1);
-    const x = offsetX + (index * (chartWidth / divisor));
-    const y = offsetY + chartHeight - ((d.venta / maxVenta) * chartHeight);
-    return { x, y, venta: d.venta, etiqueta: d.etiqueta, index };
-  });
-
-  const pathLinea = puntosGrafico.length > 0 ? `M ${puntosGrafico.map(p => `${p.x},${p.y}`).join(' L ')}` : '';
-  const pathFondo = puntosGrafico.length > 0 ? `${pathLinea} L ${offsetX + chartWidth},${offsetY + chartHeight} L ${offsetX},${offsetY + chartHeight} Z` : '';
-
-  const BadgeEstado = ({ estado }) => {
-    const estilos = {
-      'PENDIENTE': 'bg-amber-100 text-amber-700',
-      'PAGADO': 'bg-emerald-100 text-emerald-700',
-      'ENVIADO': 'bg-blue-100 text-blue-700',
-      'CANCELADO': 'bg-red-100 text-red-700',
-      'ENTREGADO': 'bg-slate-100 text-slate-700',
-    };
+  if (!datos) {
     return (
-      <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold tracking-widest uppercase border ${estilos[estado] || estilos['PENDIENTE']}`}>
-        {estado}
-      </span>
-    );
-  };
-
-  if (cargando) {
-    return (
-      <div className="flex flex-col items-center justify-center h-[60vh] text-slate-400 gap-4">
-        <span className="material-symbols-outlined animate-spin text-4xl text-teal-500">sync</span>
-        <p className="font-medium animate-pulse">Sincronizando panel principal...</p>
+      <div className="p-4 sm:p-8 max-w-7xl mx-auto">
+        {error ? <ErrorDeCarga onReintentar={cargar} /> : <p className="text-slate-500 dark:text-slate-400 py-20 text-center">Cargando…</p>}
       </div>
     );
   }
 
+  const { inicio: { hoy, ayer, mes, porReponer, porReponerTotal }, semana, pedidos, caja } = datos;
+  const tareas = tareasDe(datos.inicio);
+  const fecha = new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
+
   return (
-    <div className="p-8 space-y-8 max-w-7xl mx-auto font-sans pb-24">
-      
-      <div>
-        <h2 className="text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">Resumen General</h2>
-        <p className="text-slate-500 mt-1">Un pantallazo de cómo viene tu negocio hoy.</p>
+    <div className="p-4 sm:p-8 space-y-5 sm:space-y-6 max-w-7xl mx-auto font-sans pb-24">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">Inicio</h2>
+          <p className="text-slate-500 dark:text-slate-400 mt-1 first-letter:uppercase">{fecha}</p>
+        </div>
+        {caja ? (
+          <div className="flex items-center gap-4 w-full sm:w-auto">
+            <p className="text-sm text-slate-600 dark:text-slate-300 flex-1">
+              Caja abierta desde {new Date(caja.fechaApertura).toLocaleString('es-AR', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })}
+            </p>
+            <Link to="/pedidos?vender=1" className="flex items-center gap-2 px-6 py-3 rounded-xl font-bold bg-teal-700 hover:bg-teal-800 text-white transition-colors">
+              <span className="material-symbols-outlined text-xl" aria-hidden="true">point_of_sale</span> Vender
+            </Link>
+          </div>
+        ) : (
+          <Link to="/caja" className="flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-bold bg-teal-700 hover:bg-teal-800 text-white transition-colors w-full sm:w-auto">
+            <span className="material-symbols-outlined text-xl" aria-hidden="true">lock_open</span> Abrir la caja para vender
+          </Link>
+        )}
       </div>
 
-      {/* TARJETAS DE MÉTRICAS */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm transition-all hover:shadow-md group">
-          <div className="flex justify-between items-start">
-            <div>
-              <p className="text-sm font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">Ingresos del Mes</p>
-              <h3 className="text-4xl font-black mt-2 text-slate-900 dark:text-white">${kpis.ingresosMes?.toLocaleString('es-AR', { minimumFractionDigits: 2 })}</h3>
-            </div>
-            <div className="p-3 bg-teal-50 dark:bg-teal-900/20 text-teal-600 rounded-xl group-hover:bg-teal-600 group-hover:text-white transition-colors">
-              <span className="material-symbols-outlined text-[28px]">payments</span>
-            </div>
-          </div>
-        </div>
+      {error && <ErrorDeCarga onReintentar={cargar} />}
 
-        <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm transition-all hover:shadow-md group">
-          <div className="flex justify-between items-start">
-            <div>
-              <p className="text-sm font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">Ventas Hoy</p>
-              <h3 className="text-4xl font-black mt-2 text-slate-900 dark:text-white">{kpis.ventasHoy}</h3>
-            </div>
-            <div className="p-3 bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 rounded-xl group-hover:bg-indigo-600 group-hover:text-white transition-colors">
-              <span className="material-symbols-outlined text-[28px]">shopping_basket</span>
-            </div>
-          </div>
-        </div>
+      {tareas.length > 0 && (
+        <ul className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
+          {tareas.map(t => (
+            <li key={t.ruta}>
+              <Link to={t.ruta} className="flex items-center gap-3 px-5 py-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+                <span className={`material-symbols-outlined ${t.color}`} aria-hidden="true">{t.icono}</span>
+                <span className="flex-1 text-sm font-medium text-slate-800 dark:text-slate-200">{t.texto}</span>
+                <span className="material-symbols-outlined text-slate-400" aria-hidden="true">chevron_right</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
 
-        <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm transition-all hover:shadow-md group">
-          <div className="flex justify-between items-start">
-            <div>
-              <p className="text-sm font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">Ofertas Activas</p>
-              <h3 className="text-4xl font-black mt-2 text-slate-900 dark:text-white">{ofertasActivas}</h3>
-            </div>
-            <div className="p-3 bg-amber-50 dark:bg-amber-900/20 text-amber-600 rounded-xl group-hover:bg-amber-500 group-hover:text-white transition-colors">
-              <span className="material-symbols-outlined text-[28px]">local_offer</span>
-            </div>
-          </div>
-        </div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
+        <Metrica titulo="Vendido hoy" valor={pesos(hoy.vendido)} actual={hoy.vendido} anterior={ayer.vendido} contra="ayer a esta hora" />
+        <Metrica
+          titulo="Ganancia de hoy"
+          valor={hoy.ganancia == null ? '—' : pesos(hoy.ganancia)}
+          nota={hoy.ganancia == null
+            ? (hoy.ventas > 0 ? 'Lo que vendiste no tiene costo cargado' : 'Todavía no hay ventas')
+            : `Margen ${porcentaje(hoy.margen)}`}
+        />
+        <Metrica titulo="Ventas de hoy" valor={numero(hoy.ventas)} actual={hoy.ventas} anterior={ayer.ventas} contra="ayer a esta hora" />
+        <Metrica titulo="Vendido este mes" valor={pesos(mes.vendido)} nota={mes.ganancia == null ? null : `Ganancia ${pesos(mes.ganancia)}`} />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        
-        {/* GRÁFICO DE TENDENCIA SEMANAL */}
-        <div className="lg:col-span-2 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col">
-          <div className="flex items-start justify-between mb-8">
-            <div>
-              <h4 className="text-lg font-bold text-slate-900 dark:text-white">Tendencia Semanal</h4>
-              <p className="text-sm text-slate-500">Recaudación de los últimos 7 días</p>
-            </div>
-            <div className="text-right">
-              <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Total 7 días</p>
-              <p className="text-2xl font-black text-teal-600 dark:text-teal-400">${totalSemana.toLocaleString('es-AR')}</p>
-            </div>
-          </div>
-          
-          <div className="relative flex-1 min-h-[250px] w-full mt-auto">
-            {puntoHover && (
-              <div 
-                className="absolute z-20 bg-slate-800 text-white text-xs font-bold py-1.5 px-3 rounded-lg shadow-xl pointer-events-none transform -translate-x-1/2 -translate-y-full transition-all duration-100"
-                style={{ left: `calc(${(puntoHover.x / 800) * 100}%)`, top: `calc(${((puntoHover.y) / 250) * 100}% - 12px)` }}
-              >
-                <div className="text-slate-300 text-[10px] uppercase mb-0.5">{puntoHover.etiqueta}</div>
-                <div className="text-sm">${puntoHover.venta.toLocaleString('es-AR', {minimumFractionDigits: 2})}</div>
-                <div className="absolute left-1/2 bottom-0 transform -translate-x-1/2 translate-y-full w-0 h-0 border-l-[6px] border-r-[6px] border-t-[6px] border-transparent border-t-slate-800"></div>
-              </div>
-            )}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 sm:gap-6">
+        <Tarjeta
+          className="lg:col-span-2"
+          titulo="Vendido en los últimos 7 días"
+          detalle={`${pesos(semana.actual.vendido)} en ${plural(semana.actual.ventas, 'venta', 'ventas')}`}
+          accion={<Link to="/estadisticas" className="text-sm font-bold text-teal-700 dark:text-teal-400 hover:underline">Ver estadísticas</Link>}
+        >
+          <GraficoColumnas puntos={semana.serie} valor={p => p.vendido} formatoEje={pesosCortos} lectura={lecturaDeVentas} descripcion="Vendido por día en los últimos 7 días" />
+        </Tarjeta>
 
-            <svg className="absolute inset-0 w-full h-full overflow-visible" viewBox="0 0 800 250" preserveAspectRatio="none">
-              <g className="text-slate-400 font-sans text-[11px] font-medium" fill="currentColor">
-                <text x="0" y={offsetY + 4}>${Math.round(maxVenta).toLocaleString('es-AR')}</text>
-                <line x1={offsetX} y1={offsetY} x2={offsetX + chartWidth} y2={offsetY} stroke="currentColor" strokeWidth="1" strokeDasharray="4 4" className="opacity-20 dark:opacity-10" />
-                <text x="0" y={offsetY + (chartHeight / 2) + 4}>${Math.round(maxVenta / 2).toLocaleString('es-AR')}</text>
-                <line x1={offsetX} y1={offsetY + (chartHeight / 2)} x2={offsetX + chartWidth} y2={offsetY + (chartHeight / 2)} stroke="currentColor" strokeWidth="1" strokeDasharray="4 4" className="opacity-20 dark:opacity-10" />
-                <text x="0" y={offsetY + chartHeight + 4}>$0</text>
-                <line x1={offsetX} y1={offsetY + chartHeight} x2={offsetX + chartWidth} y2={offsetY + chartHeight} stroke="currentColor" strokeWidth="1" className="opacity-30 dark:opacity-20" />
-              </g>
-
-              <defs>
-                <linearGradient id="gradDash" x1="0%" x2="0%" y1="0%" y2="100%">
-                  <stop offset="0%" style={{stopColor:'#0d9488', stopOpacity:0.3}}></stop>
-                  <stop offset="100%" style={{stopColor:'#0d9488', stopOpacity:0}}></stop>
-                </linearGradient>
-              </defs>
-              
-              {pathFondo && <path d={pathFondo} fill="url(#gradDash)" />}
-              {pathLinea && <path d={pathLinea} fill="none" stroke="#0d9488" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />}
-              
-              {puntosGrafico.map((punto, i) => (
-                <g key={i} onMouseEnter={() => setPuntoHover(punto)} onMouseLeave={() => setPuntoHover(null)} className="cursor-pointer">
-                  <circle cx={punto.x} cy={punto.y} r="25" fill="transparent" />
-                  <circle cx={punto.x} cy={punto.y} r={puntoHover?.index === i ? "8" : "5"} fill={puntoHover?.index === i ? "#0d9488" : "#fff"} stroke="#0d9488" strokeWidth={puntoHover?.index === i ? "0" : "3"} className="transition-all duration-200 ease-out" />
-                </g>
-              ))}
-            </svg>
-
-            <div className="absolute left-0 right-0 bottom-0 flex justify-between text-[11px] text-slate-400 font-bold uppercase tracking-widest translate-y-full pt-4" style={{ marginLeft: `${(offsetX/800)*100}%`, marginRight: '0%'}}>
-              {datosGrafico.map((d, index) => (
-                <span key={index} className="flex-1 text-center -ml-4 truncate">{d.etiqueta}</span>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* TOP PRODUCTOS */}
-        <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col">
-          <div className="flex items-center justify-between mb-6">
-            <h4 className="text-lg font-bold text-slate-900 dark:text-white">Destacados Semanales</h4>
-          </div>
-          <div className="space-y-5 flex-1">
-            {topProductos.length === 0 ? (
-              <p className="text-slate-500 text-sm text-center mt-10">No hay ventas recientes.</p>
-            ) : (
-              topProductos.map((prod, i) => (
-                <div key={prod.id} className="flex items-center gap-4 group cursor-pointer border border-transparent hover:border-slate-100 dark:hover:border-slate-700 p-2 rounded-xl transition-colors -mx-2">
-                  <div className={`size-10 rounded-xl flex items-center justify-center font-black text-sm shrink-0 ${i === 0 ? 'bg-amber-100 text-amber-600' : 'bg-slate-100 dark:bg-slate-800 text-slate-400'}`}>
-                    #{i + 1}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-bold text-slate-900 dark:text-white truncate group-hover:text-teal-600 transition-colors">{prod.nombre}</p>
-                    <p className="text-xs text-slate-500 truncate font-medium mt-0.5">Recaudado: ${prod.recaudado?.toLocaleString()}</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-sm font-black text-teal-600 bg-teal-50 dark:bg-teal-900/20 px-2 py-1 rounded-lg">{prod.cantidad} un.</p>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-
-      </div>
-
-      {/* ÚLTIMOS PEDIDOS */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-        <div className="px-6 py-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-slate-800/50">
-          <h4 className="text-lg font-bold text-slate-900 dark:text-white">Últimos Movimientos</h4>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left">
-            <thead>
-              <tr className="bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 text-slate-400 text-xs font-bold uppercase tracking-widest">
-                <th className="px-6 py-5">Orden</th>
-                <th className="px-6 py-5">Cliente</th>
-                <th className="px-6 py-5">Fecha</th>
-                <th className="px-6 py-5 font-bold">Total</th>
-                <th className="px-6 py-5">Estado</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {ultimosPedidos.length === 0 ? (
-                <tr>
-                  <td colSpan="5" className="text-center py-12 text-slate-500">
-                    <span className="material-symbols-outlined text-4xl mb-2 opacity-30">receipt_long</span>
-                    <p>Todavía no hay ventas registradas.</p>
-                  </td>
-                </tr>
-              ) : (
-                ultimosPedidos.map(pedido => (
-                  <tr key={pedido.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                    <td className="px-6 py-4 text-sm font-bold text-slate-900 dark:text-white">#{pedido.id}</td>
-                    <td className="px-6 py-4">
-                      <div className="flex flex-col">
-                        <span className="text-sm font-bold text-slate-700 dark:text-slate-200">
-                          {pedido.usuario?.nombre} {pedido.usuario?.apellido}
-                        </span>
-                        <span className="text-[10px] text-slate-400 font-medium uppercase tracking-wider">
-                          {pedido.metodoPago || 'No especificado'}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 text-sm text-slate-500 font-medium">
-                      {new Date(pedido.fechaPedido).toLocaleDateString('es-AR', { day: '2-digit', month: 'short', hour: '2-digit', minute:'2-digit' })}
-                    </td>
-                    <td className="px-6 py-4 text-sm font-black text-slate-900 dark:text-white">
-                      ${pedido.total?.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
-                    </td>
-                    <td className="px-6 py-4">
-                      <BadgeEstado estado={pedido.estado} />
-                    </td>
-                  </tr>
-                ))
+        <Tarjeta titulo="Para reponer" detalle="Según lo que vendiste en las últimas dos semanas">
+          {porReponer.length === 0 ? (
+            <SinDatos>Nada de lo que se vende se termina esta semana.</SinDatos>
+          ) : (
+            <>
+              <ul className="divide-y divide-slate-100 dark:divide-slate-800 -my-2.5">
+                {porReponer.map(p => (
+                  <li key={p.id}>
+                    <Link to={`/productos/editar/${p.id}`} className="group flex items-center justify-between gap-3 py-2.5">
+                      <span className="min-w-0">
+                        <span className="block text-sm font-medium text-slate-800 dark:text-slate-200 truncate group-hover:underline">{p.nombre}</span>
+                        <span className={`text-xs ${p.stock === 0 ? 'font-bold text-red-700 dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}`}>{alcance(p)}</span>
+                      </span>
+                      <span className="text-sm text-slate-600 dark:text-slate-300 tabular-nums shrink-0">quedan {numero(p.stock)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              {porReponerTotal > porReponer.length && (
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-4">Y {numero(porReponerTotal - porReponer.length)} más.</p>
               )}
-            </tbody>
-          </table>
-        </div>
+            </>
+          )}
+        </Tarjeta>
       </div>
 
+      <Tarjeta titulo="Últimas ventas" accion={<Link to="/pedidos" className="text-sm font-bold text-teal-700 dark:text-teal-400 hover:underline">Ver todas</Link>}>
+        {pedidos.length === 0 ? (
+          <SinDatos>Todavía no hay ventas registradas.</SinDatos>
+        ) : (
+          <ul className="divide-y divide-slate-100 dark:divide-slate-800 -my-3">
+            {pedidos.map(p => (
+              <li key={p.id} className="flex items-center justify-between gap-3 py-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-slate-800 dark:text-slate-200 truncate">
+                    #{p.id} · {p.usuario ? `${p.usuario.nombre || ''} ${p.usuario.apellido || ''}`.trim() : 'Consumidor final'}
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    {new Date(p.fechaPedido).toLocaleString('es-AR', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })}
+                    {' · '}{p.cajaId != null ? 'Local' : 'Online'}{' · '}{NOMBRE_PAGO[p.metodoPago] || 'Sin medio de pago'}
+                  </p>
+                </div>
+                <div className="flex flex-col sm:flex-row items-end sm:items-center gap-1 sm:gap-4 shrink-0">
+                  <span className={`order-2 sm:order-1 px-2 py-0.5 rounded-md text-xs font-medium ${ESTADOS[p.estado] || ESTADOS.PENDIENTE}`}>
+                    {p.estado.charAt(0) + p.estado.slice(1).toLowerCase()}
+                  </span>
+                  <span className="order-1 sm:order-2 text-sm font-bold text-slate-900 dark:text-white tabular-nums sm:min-w-24 text-right">{pesos(p.total)}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Tarjeta>
     </div>
   );
 };

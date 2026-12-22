@@ -160,6 +160,7 @@ public class PedidoServiceImp implements PedidoService {
             detalle.setProducto(productoActualizado);
             detalle.setCantidad(item.getCantidad());
             detalle.setPrecioUnitario(precioACobrar);
+            detalle.guardarCosto();
             detalle.setNegocio(negocioActual);
 
             pedido.addDetalle(detalle);
@@ -243,10 +244,10 @@ public class PedidoServiceImp implements PedidoService {
         return PENDIENTE;
     }
 
-    public Page<Pedido> obtenerPedidosPaginadosYFiltrados(int page, int size, EstadoPedido estado, LocalDateTime inicio, LocalDateTime fin) {
+    public Page<Pedido> obtenerPedidosPaginadosYFiltrados(int page, int size, EstadoPedido estado, boolean soloWeb, boolean conAlerta, LocalDateTime inicio, LocalDateTime fin) {
         Pageable pageable = PageRequest.of(page, size);
         Long negocioId = authService.obtenerNegocioDelUsuarioActual().getId();
-        return pedidoRepository.buscarPedidosConFiltrosMultiTenant(estado, inicio, fin, negocioId, pageable);
+        return pedidoRepository.buscarPedidosConFiltrosMultiTenant(estado, soloWeb, conAlerta, inicio, fin, negocioId, pageable);
     }
 
     @Override
@@ -511,6 +512,7 @@ public class PedidoServiceImp implements PedidoService {
             nuevoDetalle.setCantidad(cantidadSuma);
             nuevoDetalle.setPrecioUnitario(producto.getEsOferta() ? producto.getPrecioOferta() : producto.getPrecio());
             nuevoDetalle.setNegocio(pedido.getNegocio());
+            nuevoDetalle.guardarCosto();
 
             pedido.getDetalles().add(nuevoDetalle);
         }

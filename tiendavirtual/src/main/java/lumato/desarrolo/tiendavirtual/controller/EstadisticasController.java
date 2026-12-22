@@ -1,64 +1,49 @@
 package lumato.desarrolo.tiendavirtual.controller;
 
-import lumato.desarrolo.tiendavirtual.dto.*;
-import lumato.desarrolo.tiendavirtual.service.EstadisticasServiceImp;
+import lumato.desarrolo.tiendavirtual.dto.ProductoStatDTO;
+import lumato.desarrolo.tiendavirtual.dto.ResumenInicioDTO;
+import lumato.desarrolo.tiendavirtual.dto.StockParadoDTO;
+import lumato.desarrolo.tiendavirtual.service.EstadisticasService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.LocalTime;
-import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/estadisticas")
 public class EstadisticasController {
 
     @Autowired
-    private EstadisticasServiceImp estadisticasService;
+    private EstadisticasService estadisticasService;
 
-    @GetMapping("/kpis")
-    public ResponseEntity<KpiDTO> getKpis() {
-        return ResponseEntity.ok(estadisticasService.obtenerKpisGlobales());
+    @GetMapping("/inicio")
+    public ResponseEntity<ResumenInicioDTO> inicio() {
+        return ResponseEntity.ok(estadisticasService.resumenInicio());
     }
 
-    @GetMapping("/top-productos")
-    public ResponseEntity<List<TopProductoDTO>> getTopProductos(
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaInicio,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaFin) {
-
-        LocalDateTime inicio = fechaInicio.atStartOfDay();
-        LocalDateTime fin = fechaFin.atTime(LocalTime.MAX);
-        return ResponseEntity.ok(estadisticasService.obtenerTop5Productos(inicio, fin));
+    @GetMapping("/periodo")
+    public ResponseEntity<?> periodo(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta) {
+        try {
+            return ResponseEntity.ok(estadisticasService.resumenPeriodo(desde, hasta));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
     }
 
-    @GetMapping("/grafico")
-    public ResponseEntity<List<PuntoGraficoDTO>> getGrafico(
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaInicio,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaFin) {
-
-        LocalDateTime inicio = fechaInicio.atStartOfDay();
-        LocalDateTime fin = fechaFin.atTime(LocalTime.MAX);
-        return ResponseEntity.ok(estadisticasService.obtenerDatosGrafico(inicio, fin));
+    @GetMapping("/stock-parado")
+    public ResponseEntity<StockParadoDTO> stockParado() {
+        return ResponseEntity.ok(estadisticasService.stockParado());
     }
-
 
     @GetMapping("/producto/{id}")
-    public ResponseEntity<ProductoStatDTO> obtenerStatsIndividuales(@PathVariable Long id) {
-        return estadisticasService.obtenerEstadisticasHistoricasDeProducto(id)
+    public ResponseEntity<ProductoStatDTO> producto(@PathVariable Long id) {
+        return estadisticasService.historialDeProducto(id)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
-
-    @GetMapping("/cargos-periodo")
-    public ResponseEntity<ResumenCargosDTO> getCargosPeriodo(
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaInicio,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaFin) {
-        LocalDateTime inicio = fechaInicio.atStartOfDay();
-        LocalDateTime fin = fechaFin.atTime(LocalTime.MAX);
-        return ResponseEntity.ok(estadisticasService.obtenerResumenCargos(inicio, fin));
-    }
-
 }
