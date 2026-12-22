@@ -61,7 +61,7 @@ public class BannerServiceImp implements BannerService {
                 .orElseThrow(() -> new RuntimeException("La tienda no existe."));
 
         // 2. Control del plan de suscripción
-        if (negocio.getEcommerceHabilitado() == null || !negocio.getEcommerceHabilitado()) {
+        if (!negocio.tiendaOnlineActiva()) {
             throw new RuntimeException("CATALOGO_INACTIVO");
         }
 

@@ -37,7 +37,7 @@ public class PedidoCleanupService {
         return LocalDateTime.now().minusMinutes(MercadoPagoServiceImp.MINUTOS_PARA_PAGAR + MARGEN_MINUTOS);
     }
 
-    // Cada 5 minutos revisa los pedidos web de Mercado Pago que vencieron sin pagarse
+    // Cada 5 minutos revisa los pedidos de Mercado Pago (web y mostrador) que vencieron sin pagarse
     @Scheduled(fixedRate = 300000)
     public void cancelarPedidosHuerfanos() {
         for (Pedido pedido : pedidoRepository.buscarVencidosSinPago(limite())) {

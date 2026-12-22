@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { API_URL } from '../../services/api';
+import { API_URL, CLAVE_AVISO_PAUSA } from '../../services/api';
 import { interpretarErrorLogin, mensajeCredencialesInvalidas, useBloqueoLogin } from '../../hooks/useBloqueoLogin';
 import { AvisoBloqueoLogin } from '../../components/auth/AvisoBloqueoLogin';
 
@@ -8,7 +8,8 @@ const PantallaLogin = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [cargando, setCargando] = useState(false);
-  const [error, setError] = useState(null);
+  // Si el panel cerró la sesión porque el servicio está pausado, el aviso se muestra acá
+  const [error, setError] = useState(() => sessionStorage.getItem(CLAVE_AVISO_PAUSA));
   const { bloqueado, segundos, bloquear } = useBloqueoLogin(email);
 
   const navigate = useNavigate();
@@ -18,6 +19,7 @@ const PantallaLogin = () => {
     if (bloqueado) return;
     setCargando(true);
     setError(null);
+    sessionStorage.removeItem(CLAVE_AVISO_PAUSA);
 
     try {
       const response = await fetch(`${API_URL}/api/auth/login`, {
@@ -40,6 +42,8 @@ const PantallaLogin = () => {
           bloquear(fallo.segundos, fallo.porCuenta ? email : null);
         } else if (fallo.tipo === 'credenciales') {
           setError(mensajeCredencialesInvalidas(fallo.intentosRestantes));
+        } else if (fallo.tipo === 'pausado') {
+          setError(fallo.mensaje);
         } else {
           setError("Ocurrió un error al intentar iniciar sesión.");
         }

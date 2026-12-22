@@ -89,6 +89,8 @@ export const PantallaLoginCliente = ({ tiendaSlug: tiendaSlugProp }) => {
                         bloquear(fallo.segundos, fallo.porCuenta ? email : null);
                     } else if (fallo.tipo === 'credenciales') {
                         setError(mensajeCredencialesInvalidas(fallo.intentosRestantes));
+                    } else if (fallo.tipo === 'pausado') {
+                        setError('Esta tienda no está disponible por el momento.');
                     } else {
                         setError("Ocurrió un error al intentar iniciar sesión.");
                     }

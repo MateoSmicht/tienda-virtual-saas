@@ -1,6 +1,7 @@
 package lumato.desarrolo.tiendavirtual.config;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -32,6 +33,15 @@ public class SecurityConfiguration {
 
     @Autowired
     private CustomAccessFilter customAccessFilter;
+
+    // El filtro corre solo dentro de la cadena de seguridad. Sin esto Spring Boot lo registra además por
+    // afuera: ahí no hay CORS ni se limpia la sesión del hilo al terminar
+    @Bean
+    public FilterRegistrationBean<CustomAccessFilter> filtroSoloEnLaCadenaDeSeguridad(CustomAccessFilter filtro) {
+        FilterRegistrationBean<CustomAccessFilter> registro = new FilterRegistrationBean<>(filtro);
+        registro.setEnabled(false);
+        return registro;
+    }
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {

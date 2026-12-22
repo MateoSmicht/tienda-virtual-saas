@@ -14,6 +14,9 @@ import java.time.LocalDateTime;
 @Data
 @Table(name = "productos", indexes = {
         @Index(name = "idx_codigo_negocio", columnList = "codigo_barra, negocio_id")
+}, uniqueConstraints = {
+        // El mismo código puede estar en varias tiendas, pero una sola vez en cada una
+        @UniqueConstraint(name = "uk_producto_codigo_negocio", columnNames = {"codigo_barra", "negocio_id"})
 })
 
 public class Producto {
@@ -22,7 +25,6 @@ public class Producto {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(unique = true)
     @NotBlank(message = "El código de barras es obligatorio")
     private String codigoBarra;
 

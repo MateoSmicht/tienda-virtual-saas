@@ -137,7 +137,7 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
     @Query("SELECT p FROM Pedido p JOIN FETCH p.negocio " +
             "WHERE p.estado = lumato.desarrolo.tiendavirtual.model.enums.EstadoPedido.PENDIENTE " +
             "AND p.metodoPago = lumato.desarrolo.tiendavirtual.model.enums.MetodoPago.MERCADO_PAGO " +
-            "AND p.cajaId IS NULL AND p.mpPaymentId IS NULL AND p.fechaPedido < :limite")
+            "AND (p.cajaId IS NULL OR p.mpReferencia IS NOT NULL) AND p.mpPaymentId IS NULL AND p.fechaPedido < :limite")
     List<Pedido> buscarVencidosSinPago(@Param("limite") LocalDateTime limite);
 
     @Query("SELECT p FROM Pedido p JOIN FETCH p.negocio " +

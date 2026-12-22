@@ -33,6 +33,7 @@ export const formatearCuentaRegresiva = (segundos) => {
  * Lee la respuesta fallida del login y devuelve qué mostrar:
  *   { tipo: 'bloqueo', segundos }               -> demasiados intentos
  *   { tipo: 'credenciales', intentosRestantes } -> email o contraseña incorrectos
+ *   { tipo: 'pausado', mensaje }                 -> el servicio del negocio está pausado
  *   { tipo: 'error' }                           -> cualquier otro problema
  */
 export const interpretarErrorLogin = async (response) => {
@@ -48,6 +49,9 @@ export const interpretarErrorLogin = async (response) => {
         const segundos = Number(cuerpo.segundosRestantes) || desdeHeader || SEGUNDOS_POR_DEFECTO;
         // Con segundosRestantes el bloqueo es de la cuenta (backend); sin él, es por IP (Nginx)
         return { tipo: 'bloqueo', segundos, porCuenta: cuerpo.segundosRestantes != null };
+    }
+    if (cuerpo.error === 'SERVICIO_PAUSADO') {
+        return { tipo: 'pausado', mensaje: cuerpo.mensaje };
     }
     if (response.status === 401 || response.status === 403) {
         const restantes = Number(cuerpo.intentosRestantes);

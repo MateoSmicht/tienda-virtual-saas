@@ -1,3 +1,4 @@
+import { obtenerSlugDelHost } from '../utils/dominio';
 
 // URL base del backend (sin trailing slash).
 // - Producción: VITE_API_URL vacío (.env.production) => rutas relativas "/api/..." al mismo
@@ -5,6 +6,9 @@
 // - Desarrollo: si no se define, usa http://localhost:8080.
 const API_URL_CONFIGURADA = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? 'http://localhost:8080' : '');
 export const API_URL = API_URL_CONFIGURADA.trim().replace(/\/+$/, '');
+
+// Aviso que se muestra en el login del panel cuando el servicio del negocio está pausado
+export const CLAVE_AVISO_PAUSA = 'avisoServicioPausado';
 
 export const fetchConToken = async (endpoint, opciones = {}) => {
   const token = localStorage.getItem('token');
@@ -20,10 +24,23 @@ export const fetchConToken = async (endpoint, opciones = {}) => {
 
   const urlCompleta = `${API_URL}/api${endpoint}`;
 
-  return fetch(urlCompleta, {
+  const respuesta = await fetch(urlCompleta, {
     ...opciones,
     headers,
   });
+
+  if (respuesta.status === 403) {
+    const cuerpo = await respuesta.clone().json().catch(() => null);
+    if (cuerpo?.error === 'SERVICIO_PAUSADO') {
+      localStorage.removeItem('token');
+      // En una tienda no hay panel: alcanza con cerrar la sesión
+      if (!obtenerSlugDelHost()) {
+        sessionStorage.setItem(CLAVE_AVISO_PAUSA, cuerpo.mensaje);
+        window.location.assign('/admin/login');
+      }
+    }
+  }
+  return respuesta;
 };
 
 

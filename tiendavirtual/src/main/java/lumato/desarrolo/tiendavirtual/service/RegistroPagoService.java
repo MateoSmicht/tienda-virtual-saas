@@ -9,6 +9,7 @@ import lumato.desarrolo.tiendavirtual.model.MovimientoStock;
 import lumato.desarrolo.tiendavirtual.model.Pedido;
 import lumato.desarrolo.tiendavirtual.model.Producto;
 import lumato.desarrolo.tiendavirtual.model.Usuario;
+import lumato.desarrolo.tiendavirtual.model.enums.EstadoCaja;
 import lumato.desarrolo.tiendavirtual.model.enums.EstadoPedido;
 import lumato.desarrolo.tiendavirtual.model.enums.TipoMovimientoStock;
 import lumato.desarrolo.tiendavirtual.repository.CajaRepository;
@@ -111,9 +112,21 @@ public class RegistroPagoService {
 
         descontarStock(pedido);
         pedido.setEstado(EstadoPedido.PAGADO);
+        sumarACajaYaCerrada(pedido);
         pedido.getNegocio().getNombre(); // se carga acá porque el mail se arma fuera de la transacción
         System.out.println("✅ Pedido #" + pedido.getId() + " PAGADO por Mercado Pago (pago " + pago.id() + ")");
         return Optional.of(pedido);
+    }
+
+    // Si pagó el link cuando el turno ya estaba cerrado, el resumen de ese turno se actualiza
+    private void sumarACajaYaCerrada(Pedido pedido) {
+        if (pedido.getCajaId() == null) return;
+        cajaRepository.findById(pedido.getCajaId())
+                .filter(caja -> caja.getEstadoCaja() == EstadoCaja.CERRADA)
+                .ifPresent(caja -> {
+                    double anterior = caja.getTotalMercadoPago() != null ? caja.getTotalMercadoPago() : 0.0;
+                    caja.setTotalMercadoPago(anterior + pedido.getTotal());
+                });
     }
 
     /** Cancela un pedido vencido, salvo que mientras tanto se haya pagado o cambiado de estado. */

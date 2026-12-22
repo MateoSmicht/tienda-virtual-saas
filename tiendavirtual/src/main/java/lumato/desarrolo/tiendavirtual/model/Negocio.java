@@ -62,5 +62,14 @@ public class Negocio {
     @Column(length = 20)
     private String googleAnalyticsId;
 
+    /** Solo se pausa con activo = false: si está vacío, el negocio sigue funcionando. */
+    public boolean estaPausado() {
+        return Boolean.FALSE.equals(activo);
+    }
+
+    public boolean tiendaOnlineActiva() {
+        return Boolean.TRUE.equals(ecommerceHabilitado) && !estaPausado();
+    }
+
 
 }

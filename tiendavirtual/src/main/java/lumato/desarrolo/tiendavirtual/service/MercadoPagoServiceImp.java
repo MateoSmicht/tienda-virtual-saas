@@ -211,6 +211,7 @@ public class MercadoPagoServiceImp implements MercadoPagoService {
 
     private void registrar(PagoMercadoPago pago, Long negocioId) {
         registroPago.registrar(pago, negocioId).ifPresent(pedido -> {
+            if (pedido.getCajaId() != null) return; // venta del mostrador: el local ya la conoce
             try {
                 emailService.enviarAvisoDeNuevoPedido(pedido);
             } catch (Exception e) {

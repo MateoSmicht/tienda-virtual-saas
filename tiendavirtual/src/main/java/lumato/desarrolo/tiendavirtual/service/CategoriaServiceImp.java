@@ -121,7 +121,7 @@ public class CategoriaServiceImp implements CategoriaService {
 
         // 2. Control de seguridad (Opcional, pero recomendado):
         // Si no pagó el e-commerce, ni siquiera le mostramos las categorías
-        if (negocio.getEcommerceHabilitado() == null || !negocio.getEcommerceHabilitado()) {
+        if (!negocio.tiendaOnlineActiva()) {
             throw new RuntimeException("CATALOGO_INACTIVO");
         }
 

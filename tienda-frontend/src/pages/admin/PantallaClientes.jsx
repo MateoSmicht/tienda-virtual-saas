@@ -23,7 +23,7 @@ const PantallaClientes = ({ tiendaSlug: tiendaSlugProp }) => {
     email: '',
     telefono: '',
     password: '',
-    rol: 'USER' // Por defecto será usuario/cliente
+    rol: 'CLIENTE'
   };
 
   const [clienteActual, setClienteActual] = useState(estadoInicial);
@@ -95,7 +95,8 @@ const guardarCliente = async (e) => {
         cargarClientes(); 
         setTimeout(() => document.getElementById('input-nombre')?.focus(), 100);
       } else {
-        alert("Error al guardar el cliente. Verificá que el email no esté repetido.");
+        const cuerpo = await response.json().catch(() => ({}));
+        alert(cuerpo.mensaje || cuerpo.error || "No se pudo guardar el cliente. Probá de nuevo.");
       }
     } catch (error) {
       console.error("Error:", error);
@@ -111,7 +112,7 @@ const guardarCliente = async (e) => {
       email: cli.email || '', 
       telefono: cli.telefono || '',
       password: '', // Se deja vacío por seguridad
-      rol: cli.rol || 'USER' // Cargamos el rol que traiga de BD
+      rol: cli.rol || 'CLIENTE' // Cargamos el rol que traiga de BD
     });
     setModoEdicion(true);
     document.getElementById('input-nombre')?.focus();

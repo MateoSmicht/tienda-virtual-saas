@@ -128,6 +128,7 @@ public class ProductoController {
                     id,
                     ingreso.getCantidad(),
                     ingreso.getPrecioCompra(),
+                    ingreso.getPrecio(),
                     authHeader
             );
             return ResponseEntity.ok(productoActualizado);

@@ -182,11 +182,11 @@ public class PedidoServiceImp implements PedidoService {
         totalPedido += costoEnvioAplicado + costoServicioAplicado;
         totalPedido = Math.round(totalPedido * 100.0) / 100.0;
 
-        pedido.setEstado(pedidoPorCajeroPAGADO(ejecutorCompra));
+        pedido.setEstado(estadoInicial(ejecutorCompra, request.getMetodoPago()));
         pedido.setTotal(totalPedido);
         Pedido pedidoGuardado = pedidoRepository.save(pedido);
 
-        if (pedidoGuardado.getCajaId() != null) {
+        if (pedidoGuardado.getCajaId() != null && pedidoGuardado.getEstado() == PAGADO) {
             pedidoGuardado.getDetalles().forEach(detalle -> {
                 // 1. Descontamos el stock físico en el momento
                 productoService.descontarStock(detalle.getProducto().getId(), detalle.getCantidad());
@@ -233,8 +233,11 @@ public class PedidoServiceImp implements PedidoService {
 
         return response;
     }
-    private EstadoPedido pedidoPorCajeroPAGADO(Usuario user){
-        if (user.getRol().name().equals("ADMIN") || user.getRol().name().equals("CAJERO")) {
+    // En el mostrador se cobra en el momento, salvo con link de Mercado Pago: queda PENDIENTE (sin tocar
+    // el stock) hasta que MP confirma el pago, igual que en la web
+    private EstadoPedido estadoInicial(Usuario user, MetodoPago metodoPago) {
+        boolean esCajero = user.getRol().name().equals("ADMIN") || user.getRol().name().equals("CAJERO");
+        if (esCajero && metodoPago != MetodoPago.MERCADO_PAGO) {
             return PAGADO;
         }
         return PENDIENTE;
@@ -335,8 +338,25 @@ public class PedidoServiceImp implements PedidoService {
     }
 
     @Override
+    @Transactional
     public void eliminarPedido(Long id) {
-        Pedido pedido = obtenerPedidoPorId(id);
+        Long negocioId = authService.obtenerNegocioDelUsuarioActual().getId();
+        Pedido pedido = pedidoRepository.buscarConBloqueo(id, negocioId)
+                .orElseThrow(() -> new RuntimeException("Pedido no encontrado o no tienes permiso para verlo."));
+
+        // Una venta no se borra: se anula (CANCELADO), que devuelve el stock y deja el registro
+        if (pedido.getCajaId() != null) {
+            throw new IllegalStateException("Las ventas del local no se eliminan. Para anularla, pasala a CANCELADO: devuelve el stock y queda registrada.");
+        }
+        if (pedido.getEstado() == PAGADO || pedido.getEstado() == EstadoPedido.ENTREGADO) {
+            throw new IllegalStateException("Este pedido ya está cobrado. Para anularlo, pasalo a CANCELADO: devuelve el stock y queda registrado.");
+        }
+        if (pedido.getMpPaymentId() != null) {
+            throw new IllegalStateException("Este pedido tiene un cobro de Mercado Pago y no se puede eliminar.");
+        }
+        if (pedido.linkDePagoVigente() != null) {
+            throw new IllegalStateException("El cliente tiene un link de Mercado Pago abierto. Esperá a que pague o a que venza.");
+        }
         pedidoRepository.delete(pedido);
     }
 

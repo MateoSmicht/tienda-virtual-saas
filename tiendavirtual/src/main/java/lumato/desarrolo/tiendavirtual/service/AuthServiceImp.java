@@ -2,6 +2,7 @@ package lumato.desarrolo.tiendavirtual.service;
 
 import lumato.desarrolo.tiendavirtual.exception.CredencialesInvalidasException;
 import lumato.desarrolo.tiendavirtual.exception.LoginBloqueadoException;
+import lumato.desarrolo.tiendavirtual.exception.NegocioPausadoException;
 import lumato.desarrolo.tiendavirtual.model.Negocio;
 import lumato.desarrolo.tiendavirtual.model.PasswordResetToken;
 import lumato.desarrolo.tiendavirtual.model.Usuario;
@@ -48,6 +49,10 @@ public class AuthServiceImp implements AuthService {
         // 2. Si existe, verificamos que la contraseña cruda coincida con el hash de la BD
         if (userOpt.isPresent() && passwordEncoder.matches(password, userOpt.get().getPassword())) {
             loginIntentosService.registrarExito(email);
+            Negocio negocio = userOpt.get().getNegocio();
+            if (negocio != null && negocio.estaPausado()) {
+                throw new NegocioPausadoException();
+            }
             return userOpt.get();
         }
 

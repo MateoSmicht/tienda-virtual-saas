@@ -106,6 +106,9 @@ public class CajaServiceImp implements CajaService {
 
         caja.setDiferencia(montoCierreFisico - efectivoEsperado);
         caja.setTotalEfectivo(ventasEfectivo);
+        caja.setTotalTransferencia(totalCobrado(pedidosValidos, MetodoPago.TRANSFERENCIA));
+        // Los links que se paguen después del cierre los suma RegistroPagoService
+        caja.setTotalMercadoPago(totalCobrado(pedidosValidos, MetodoPago.MERCADO_PAGO));
         caja.setTotalIngresosExtra(totalIngresosManuales);
         caja.setTotalEgresosExtra(totalEgresosManuales);
         caja.setMontoCierre(montoCierreFisico);
@@ -113,6 +116,14 @@ public class CajaServiceImp implements CajaService {
         caja.setEstadoCaja(EstadoCaja.CERRADA);
 
         return repository.save(caja);
+    }
+
+    private static double totalCobrado(List<Pedido> pedidos, MetodoPago metodo) {
+        return pedidos.stream()
+                .filter(p -> p.getMetodoPago() == metodo)
+                .filter(p -> p.getEstado() == EstadoPedido.PAGADO || p.getEstado() == EstadoPedido.ENTREGADO)
+                .mapToDouble(Pedido::getTotal)
+                .sum();
     }
 
     @Override

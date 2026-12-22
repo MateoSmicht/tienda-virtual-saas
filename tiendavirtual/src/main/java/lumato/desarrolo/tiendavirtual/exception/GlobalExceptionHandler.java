@@ -104,6 +104,13 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(cuerpo);
     }
 
+    // Negocio suspendido: la contraseña es correcta pero no puede entrar
+    @ExceptionHandler(NegocioPausadoException.class)
+    public ResponseEntity<Map<String, Object>> manejarNegocioPausado(NegocioPausadoException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                "error", NegocioPausadoException.CLAVE, "mensaje", ex.getMessage(), "codigo", 403));
+    }
+
     // Login: cuenta bloqueada temporalmente por demasiados intentos fallidos
     @ExceptionHandler(LoginBloqueadoException.class)
     public ResponseEntity<Map<String, Object>> manejarLoginBloqueado(LoginBloqueadoException ex) {

@@ -16,7 +16,7 @@ public class NegocioController {
     public ResponseEntity<?> obtenerDatosPublicosTienda(@RequestParam String tiendaSlug) {
         return negocioRepository.findBySlug(tiendaSlug)
                 .map(negocio -> {
-                    if (negocio.getEcommerceHabilitado() == null || !negocio.getEcommerceHabilitado()) {
+                    if (!negocio.tiendaOnlineActiva()) {
                         return ResponseEntity.badRequest().body(java.util.Map.of("error", "CATALOGO_INACTIVO"));
                     }
 

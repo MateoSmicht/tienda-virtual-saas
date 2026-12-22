@@ -39,6 +39,12 @@ const ModalNuevoPedido = ({ onClose, onGuardadoExitoso }) => {
   const dropdownClienteRef = useRef(null);
   const dropdownProductoRef = useRef(null);
   const inputProductoRef = useRef(null);
+
+  // Lecturas en curso, cantidad tipeada (3*coca) mientras se elige de la lista, y lo que no se pudo agregar
+  const colaLecturasRef = useRef(Promise.resolve());
+  const lecturasPendientesRef = useRef(0);
+  const cantidadPendienteRef = useRef(1);
+  const [noAgregados, setNoAgregados] = useState([]);
   const inputClienteRef = useRef(null);
   const inputMontoAbonadoRef = useRef(null);
 
@@ -49,6 +55,8 @@ const ModalNuevoPedido = ({ onClose, onGuardadoExitoso }) => {
   // LÓGICA DE COBRO
   // ==========================================
   const iniciarCheckout = useCallback(() => {
+    if (guardandoPedido) return;
+    if (lecturasPendientesRef.current > 0) return alert("Todavía se está agregando un producto. Esperá un segundo y cobrá de nuevo.");
     if (!nuevoClienteId && nuevosItemsCarrito.length === 0) return alert("El ticket está vacío.");
     if (nuevosItemsCarrito.length === 0) return alert("Debes agregar al menos un producto.");
     
@@ -59,7 +67,7 @@ const ModalNuevoPedido = ({ onClose, onGuardadoExitoso }) => {
     } else {
       guardarEnBackend();
     }
-  }, [nuevosItemsCarrito, nuevoMetodoPago, totalDelNuevoCarrito, nuevoClienteId]);
+  }, [nuevosItemsCarrito, nuevoMetodoPago, totalDelNuevoCarrito, nuevoClienteId, guardandoPedido]);
 
   // ==========================================
   // ATAJOS DE TECLADO ROBUSTOS
@@ -173,7 +181,6 @@ const ModalNuevoPedido = ({ onClose, onGuardadoExitoso }) => {
             console.warn("Aviso al detener tras éxito:", e);
           }
           setEscaneando(false);
-          setBusquedaProducto(codigoLeido);
           procesarEntradaProducto(codigoLeido);
         };
 
@@ -307,16 +314,18 @@ const ModalNuevoPedido = ({ onClose, onGuardadoExitoso }) => {
     // Si tiene multiplicador (*), no disparamos la búsqueda sugerida
     if (busquedaProducto.includes('*')) return;
 
+    let vigente = true;
     const timeoutId = setTimeout(async () => {
       try {
         const res = await fetchConToken(`/productos?todos=true&busqueda=${encodeURIComponent(busquedaProducto)}&page=0&size=10`);
         const data = await res.json();
+        if (!vigente) return; // ya se escribió otra cosa
         setResultadosBusquedaProducto(data.content || []);
         setIndexProductoSelec(-1);
         if (data.content && data.content.length > 0) setMostrarDropdownProducto(true);
       } catch (error) { console.error("Error buscando productos:", error); }
     }, 250);
-    return () => clearTimeout(timeoutId);
+    return () => { vigente = false; clearTimeout(timeoutId); };
   }, [busquedaProducto]);
 
   const handleKeyDownProducto = async (e) => {
@@ -337,7 +346,7 @@ const ModalNuevoPedido = ({ onClose, onGuardadoExitoso }) => {
       
       // Si está eligiendo de la lista desplegable
       if (mostrarDropdownProducto && indexProductoSelec >= 0 && !busquedaProducto.includes('*')) {
-        agregarItemAlCarrito(resultadosBusquedaProducto[indexProductoSelec], 1);
+        elegirDeLaLista(resultadosBusquedaProducto[indexProductoSelec]);
         return;
       }
 
@@ -346,52 +355,90 @@ const ModalNuevoPedido = ({ onClose, onGuardadoExitoso }) => {
     }
   };
 
-  const procesarEntradaProducto = async (texto) => {
-    let cantidadIngresada = 1;
+  // Las lecturas se procesan de a una y en orden: así un lector rápido no pierde ni mezcla productos
+  const procesarEntradaProducto = (texto) => {
+    let cantidad = 1;
     let codigo = texto;
-
     if (texto.includes('*')) {
-      const partes = texto.split('*');
-      cantidadIngresada = parseInt(partes[0], 10) || 1;
-      codigo = partes[1].trim();
+      const [antes, ...resto] = texto.split('*');
+      cantidad = Math.max(1, parseInt(antes, 10) || 1);
+      codigo = resto.join('*').trim();
     }
 
-    try {
-      const resCodigo = await fetchConToken(`/productos/codigo/${encodeURIComponent(codigo)}`);
-      if (resCodigo.ok) {
-        const productoEncontrado = await resCodigo.json();
-        agregarItemAlCarrito(productoEncontrado, cantidadIngresada);
-      } else {
-        const res = await fetchConToken(`/productos?todos=true&busqueda=${encodeURIComponent(codigo)}&page=0&size=1`);
-        const data = await res.json();
-        if (data.content && data.content.length === 1) {
-          agregarItemAlCarrito(data.content[0], cantidadIngresada);
-        } else {
-          alert("Producto no encontrado o búsqueda ambigua.");
-        }
-      }
-    } catch (error) { console.error("Error en búsqueda rápida:", error); }
+    // Se limpia ya mismo, sin esperar al servidor, para que el campo reciba la próxima lectura
+    limpiarBusqueda();
+    if (!codigo) return;
+
+    lecturasPendientesRef.current += 1;
+    colaLecturasRef.current = colaLecturasRef.current
+      .then(() => buscarYAgregar(codigo, cantidad))
+      .catch(error => {
+        console.error("Error en búsqueda rápida:", error);
+        avisarNoAgregado(codigo, 'no se pudo consultar, volvé a pasarlo');
+      })
+      .finally(() => { lecturasPendientesRef.current -= 1; });
+  };
+
+  const buscarYAgregar = async (codigo, cantidad) => {
+    const resCodigo = await fetchConToken(`/productos/codigo/${encodeURIComponent(codigo)}`);
+    if (resCodigo.ok) {
+      agregarItemAlCarrito(await resCodigo.json(), cantidad);
+      return;
+    }
+
+    const res = await fetchConToken(`/productos?todos=true&busqueda=${encodeURIComponent(codigo)}&page=0&size=10`);
+    if (!res.ok) throw new Error(`Respuesta ${res.status}`);
+    const encontrados = (await res.json()).content || [];
+    // Un número que no es el código exacto de un producto nunca se agrega solo: podría ser otro parecido
+    const pareceCodigo = /^\d+$/.test(codigo);
+
+    if (encontrados.length === 1 && !pareceCodigo) {
+      agregarItemAlCarrito(encontrados[0], cantidad);
+    } else if (encontrados.length > 0 && !inputProductoRef.current?.value) {
+      // Varias coincidencias: elige el cajero
+      cantidadPendienteRef.current = cantidad;
+      setBusquedaProducto(codigo);
+      setResultadosBusquedaProducto(encontrados);
+      setIndexProductoSelec(-1);
+      setMostrarDropdownProducto(true);
+    } else {
+      avisarNoAgregado(codigo, encontrados.length > 0 ? 'hay varios parecidos, buscalo y elegilo' : 'no existe');
+    }
+  };
+
+  const avisarNoAgregado = (codigo, motivo) =>
+    setNoAgregados(prev => [...prev, { id: `${Date.now()}-${prev.length}`, codigo, motivo }]);
+
+  const limpiarBusqueda = () => {
+    cantidadPendienteRef.current = 1;
+    setBusquedaProducto('');
+    setResultadosBusquedaProducto([]);
+    setIndexProductoSelec(-1);
+    setMostrarDropdownProducto(false);
+  };
+
+  const elegirDeLaLista = (producto) => {
+    agregarItemAlCarrito(producto, cantidadPendienteRef.current);
+    limpiarBusqueda();
+    inputProductoRef.current?.focus();
   };
 
   const agregarItemAlCarrito = (producto, cantidadSuma = 1) => {
-    const existe = nuevosItemsCarrito.find(item => item.productoId === producto.id);
-    if (existe) {
-      setNuevosItemsCarrito(nuevosItemsCarrito.map(item => 
-        item.productoId === producto.id ? { ...item, cantidad: item.cantidad + cantidadSuma } : item
-      ));
-    } else {
-      setNuevosItemsCarrito([{
+    // Siempre sobre el ticket más reciente: pueden llegar varios productos seguidos
+    setNuevosItemsCarrito(items => {
+      if (items.some(item => item.productoId === producto.id)) {
+        return items.map(item =>
+          item.productoId === producto.id ? { ...item, cantidad: item.cantidad + cantidadSuma } : item
+        );
+      }
+      return [{
         productoId: producto.id,
         nombre: producto.nombre,
         codigo: producto.codigoBarra || producto.id,
         precio: producto.precioOferta ? producto.precioOferta : producto.precio,
         cantidad: cantidadSuma
-      }, ...nuevosItemsCarrito]); // Agregamos arriba para que el último escaneado se vea primero
-    }
-    setBusquedaProducto('');
-    setResultadosBusquedaProducto([]);
-    setMostrarDropdownProducto(false);
-    inputProductoRef.current?.focus(); 
+      }, ...items]; // Arriba, para que el último escaneado se vea primero
+    });
   };
 
   const cambiarCantidadItem = (productoId, nuevaCantidad) => {
@@ -468,9 +515,9 @@ const ModalNuevoPedido = ({ onClose, onGuardadoExitoso }) => {
     return (
       <div className="fixed inset-0 z-[100] flex items-center justify-center sm:p-4 bg-slate-900/90 backdrop-blur-sm">
         <div className="bg-white dark:bg-slate-900 w-full h-full sm:h-auto sm:max-w-lg sm:rounded-2xl shadow-2xl overflow-hidden flex flex-col p-6 sm:p-8 text-center justify-center">
-          <div className="size-20 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-6"><span className="material-symbols-outlined text-[40px]">check_circle</span></div>
-          <h2 className="text-2xl font-black mb-2 dark:text-white">¡Pedido Generado!</h2>
-          <p className="text-slate-500 mb-8">El pedido se registró correctamente. Copiá el link de Mercado Pago para abonar.</p>
+          <div className="size-20 bg-amber-100 text-amber-700 rounded-full flex items-center justify-center mx-auto mb-6"><span className="material-symbols-outlined text-[40px]">schedule</span></div>
+          <h2 className="text-2xl font-black mb-2 dark:text-white">Falta que pague</h2>
+          <p className="text-slate-500 mb-8">Pasale este link al cliente. La venta queda PENDIENTE y pasa sola a PAGADO cuando Mercado Pago confirma el cobro. Vence en 30 minutos.</p>
           <div className="bg-slate-50 dark:bg-slate-800 p-4 rounded-xl border dark:border-slate-700 mb-8 flex justify-between items-center gap-4">
             <span className="text-sm font-medium truncate flex-1 dark:text-slate-200">{linkMercadoPago}</span>
             <button onClick={copiarAlPortapapeles} className="bg-blue-500 text-white px-4 py-2 rounded-lg font-bold">
@@ -583,7 +630,7 @@ const ModalNuevoPedido = ({ onClose, onGuardadoExitoso }) => {
                     type="text" 
                     placeholder="Ej: 3*779... o busque por nombre (F2)"
                     value={busquedaProducto}
-                    onChange={(e) => setBusquedaProducto(e.target.value)}
+                    onChange={(e) => { cantidadPendienteRef.current = 1; setBusquedaProducto(e.target.value); }}
                     onFocus={() => { if(resultadosBusquedaProducto.length > 0) setMostrarDropdownProducto(true) }}
                     onKeyDown={handleKeyDownProducto}
                     className="w-full pl-12 pr-4 py-4 bg-slate-50 dark:bg-slate-950 border-2 border-slate-200 dark:border-slate-700 rounded-xl text-lg font-bold text-slate-900 dark:text-white outline-none focus:border-teal-500 focus:bg-white transition-all shadow-inner"
@@ -598,6 +645,23 @@ const ModalNuevoPedido = ({ onClose, onGuardadoExitoso }) => {
                 </button>
               </div>
               
+              {noAgregados.length > 0 && (
+                <div role="alert" className="mt-3 flex items-start justify-between gap-3 rounded-xl border border-red-200 dark:border-red-800/50 bg-red-50 dark:bg-red-900/10 px-4 py-3 text-sm text-red-700 dark:text-red-300">
+                  <ul>
+                    {noAgregados.map(({ id, codigo, motivo }) => (
+                      <li key={id}><span className="font-black">No se agregó {codigo}</span>: {motivo}.</li>
+                    ))}
+                  </ul>
+                  <button
+                    type="button"
+                    onClick={() => { setNoAgregados([]); inputProductoRef.current?.focus(); }}
+                    className="font-bold shrink-0 hover:underline"
+                  >
+                    Entendido
+                  </button>
+                </div>
+              )}
+
               {/* Dropdown Productos */}
               {mostrarDropdownProducto && busquedaProducto && !busquedaProducto.includes('*') && (
                 <div className="absolute top-full left-6 right-6 mt-2 bg-white dark:bg-slate-800 border-2 border-teal-500 rounded-xl shadow-2xl max-h-80 overflow-y-auto z-50">
@@ -607,8 +671,7 @@ const ModalNuevoPedido = ({ onClose, onGuardadoExitoso }) => {
                     resultadosBusquedaProducto.map((p, index) => (
                       <div 
                         key={p.id} 
-                        onClick={() => agregarItemAlCarrito(p)} 
-                        onMouseEnter={() => setIndexProductoSelec(index)}
+                        onClick={() => elegirDeLaLista(p)}
                         className={`flex justify-between items-center p-4 cursor-pointer border-b border-slate-100 dark:border-slate-700 transition-colors ${indexProductoSelec === index ? 'bg-teal-50 dark:bg-slate-700' : 'hover:bg-slate-50 dark:hover:bg-slate-700/50'}`}
                       >
                         <div>

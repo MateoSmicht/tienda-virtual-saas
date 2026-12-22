@@ -25,7 +25,7 @@ public interface ProductoService {
     void eliminarProducto(Long id); // Y este para el panel de admin
     //Producto buscarPorCodigoBarra(String codigoBarra);
     void modificarProducto(Long id, Producto productoModificado);
-    Producto ingresarStock(Long id, Integer cantidad, Double precioCompra, String authHeader);
+    Producto ingresarStock(Long id, Integer cantidad, Double precioCompra, Double precioVenta, String authHeader);
     Producto descontarStock(Long id, Integer cantidadComprada);
     Producto aplicarOferta(Long id, Double porcentaje, Double precioFijo);
     Producto aplicarOferta(Long id, Double porcentaje, Double precioFijo, LocalDateTime fechaFinOferta);

@@ -87,9 +87,13 @@ public class PedidoController {
 
     // Endpoint Admin: DELETE /api/pedidos/{id}
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> eliminarPedido(@PathVariable Long id) {
-        pedidoService.eliminarPedido(id);
-        return ResponseEntity.noContent().build();
+    public ResponseEntity<?> eliminarPedido(@PathVariable Long id) {
+        try {
+            pedidoService.eliminarPedido(id);
+            return ResponseEntity.noContent().build();
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", e.getMessage()));
+        }
     }
     @GetMapping("/recientes")
     public ResponseEntity<List<Pedido>> obtenerPedidosRecientes() {

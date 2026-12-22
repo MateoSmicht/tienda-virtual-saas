@@ -49,7 +49,9 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
 
     long countByDisponibleTrueAndNegocioId(Long negocioId);
 
-    long countByStockLessThanEqualAndNegocioId(Integer stock, Long negocioId);
+    // Sin stock cargado (null) cuenta como agotado
+    @Query("SELECT COUNT(p) FROM Producto p WHERE COALESCE(p.stock, 0) <= 0 AND p.negocio.id = :negocioId")
+    long contarSinStock(@Param("negocioId") Long negocioId);
 
     @Query("SELECT COALESCE(SUM(p.stock * p.ppp), 0) FROM Producto p WHERE p.stock > 0 AND p.negocio.id = :negocioId")
     Double calcularValorTotalInventarioPorNegocio(@Param("negocioId") Long negocioId);
@@ -69,7 +71,7 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
             "AND (:busqueda IS NULL OR LOWER(p.nombre) LIKE LOWER(CONCAT('%', :busqueda, '%')) OR LOWER(p.codigoBarra) LIKE LOWER(CONCAT('%', :busqueda, '%'))) " +
             "AND (:categoriaId IS NULL OR s.categoria.id = :categoriaId) " +
             "AND (:subcategoriaId IS NULL OR p.subcategoria.id = :subcategoriaId) " +
-            "AND (:stockMax IS NULL OR p.stock <= :stockMax) " +
+            "AND (:stockMax IS NULL OR COALESCE(p.stock, 0) <= :stockMax) " +
             "AND (:todos = true OR p.disponible = true)")
     Page<Producto> buscarConFiltrosDinamicosMultiTenant(
             @Param("busqueda") String busqueda,

@@ -131,7 +131,8 @@ const PantallaCargaStock = () => {
 
     const ingresoStockDTO = {
       cantidad: formStock.ingreso,
-      precioCompra: formStock.ppp
+      precioCompra: formStock.ppp,
+      precio: formStock.precio
     };
 
     try {
@@ -143,16 +144,10 @@ const PantallaCargaStock = () => {
       if (response.ok) {
         alert("¡Stock ingresado con éxito!");
         
-        // Actualizamos visualmente el producto seleccionado
-        const productoActualizadoLocal = {
-          ...productoSeleccionado,
-          ppp: formStock.ppp,
-          precio: formStock.precio,
-          stock: nuevoStockProyectado
-        };
-        
-        setProductoSeleccionado(productoActualizadoLocal);
-        setFormStock({ ...formStock, ingreso: 0 }); 
+        // Mostramos lo que quedó guardado (el costo se promedia en el servidor)
+        const guardado = await response.json();
+        setProductoSeleccionado({ ...productoSeleccionado, ...guardado });
+        setFormStock({ ppp: guardado.ppp || 0, precio: guardado.precio || 0, ingreso: 0 });
         
         cargarEstadisticas();
 

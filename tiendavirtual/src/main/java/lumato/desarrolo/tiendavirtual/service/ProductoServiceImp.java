@@ -72,6 +72,10 @@ public class ProductoServiceImp implements ProductoService {
         if (producto.getDisponible() == null) {
             producto.setDisponible(true);
         }
+        // Con control de stock, la cantidad nunca queda vacía: se perdería de los avisos de "sin stock"
+        if (Boolean.TRUE.equals(producto.getControlarStock()) && producto.getStock() == null) {
+            producto.setStock(0);
+        }
 
         // Solo se acepta un proveedor del mismo negocio (si no, queda sin proveedor)
         if (producto.getProveedor() != null) {
@@ -123,7 +127,7 @@ public class ProductoServiceImp implements ProductoService {
 
     @Override
     @Transactional
-    public Producto ingresarStock(Long id, Integer cantidad, Double precioCompra, String authHeader) {
+    public Producto ingresarStock(Long id, Integer cantidad, Double precioCompra, Double precioVenta, String authHeader) {
 
         // 1. Identificamos quién es y de qué local es (Blindaje SaaS)
         Usuario usuarioActual = authService.obtenerUsuarioDelToken(authHeader);
@@ -136,6 +140,8 @@ public class ProductoServiceImp implements ProductoService {
         // 3. TU LÓGICA DE PPP (Intacta)
         Integer stockActual = (producto.getStock() != null) ? producto.getStock() : 0;
         Double pppActual = (producto.getPpp() != null) ? producto.getPpp() : 0.0;
+
+        if (precioCompra == null) precioCompra = pppActual;
 
         if (cantidad != null && cantidad > 0) {
             Double valorInventarioActual = stockActual * pppActual;
@@ -158,6 +164,13 @@ public class ProductoServiceImp implements ProductoService {
             movimiento.setDetalle("Ingreso rápido con escáner. PPP ponderado a: $" + producto.getPpp());
 
             movimientoStockRepository.save(movimiento);
+        } else {
+            // Sin unidades nuevas es una corrección del costo (igual que en el ingreso por boleta)
+            producto.setPpp(precioCompra);
+        }
+
+        if (precioVenta != null && precioVenta > 0) {
+            producto.setPrecio(precioVenta);
         }
 
         return productoRepository.save(producto);
@@ -260,7 +273,7 @@ public class ProductoServiceImp implements ProductoService {
 
         long total = productoRepository.countByNegocioId(negocioId);
         long activos = productoRepository.countByDisponibleTrueAndNegocioId(negocioId);
-        long sinStock = productoRepository.countByStockLessThanEqualAndNegocioId(0, negocioId);
+        long sinStock = productoRepository.contarSinStock(negocioId);
         Double valorInventario = productoRepository.calcularValorTotalInventarioPorNegocio(negocioId);
 
         if (valorInventario == null) valorInventario = 0.0;
@@ -310,7 +323,7 @@ public class ProductoServiceImp implements ProductoService {
         Negocio negocio = negocioRepository.findBySlug(slug)
                 .orElseThrow(() -> new RuntimeException("La tienda no existe."));
 
-        if (negocio.getEcommerceHabilitado() == null || !negocio.getEcommerceHabilitado()) {
+        if (!negocio.tiendaOnlineActiva()) {
             throw new RuntimeException("CATALOGO_INACTIVO");
         }
 
@@ -334,7 +347,7 @@ public class ProductoServiceImp implements ProductoService {
                 .orElseThrow(() -> new RuntimeException("La tienda no existe."));
 
         // 2. REGLA DE NEGOCIO: Verificamos si tiene el e-commerce habilitado
-        if (negocio.getEcommerceHabilitado() == null || !negocio.getEcommerceHabilitado()) {
+        if (!negocio.tiendaOnlineActiva()) {
             throw new RuntimeException("CATALOGO_INACTIVO");
         }
 
@@ -349,7 +362,7 @@ public class ProductoServiceImp implements ProductoService {
         Negocio negocio = negocioRepository.findBySlug(slug)
                 .orElseThrow(() -> new RuntimeException("La tienda no existe."));
 
-        if (negocio.getEcommerceHabilitado() == null || !negocio.getEcommerceHabilitado()) {
+        if (!negocio.tiendaOnlineActiva()) {
             throw new RuntimeException("CATALOGO_INACTIVO");
         }
 

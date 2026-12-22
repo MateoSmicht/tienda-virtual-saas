@@ -132,8 +132,11 @@ const PantallaPedidos = () => {
       if (response.ok || response.status === 204) {
         cargarDatos(paginaActual);
         setPedidoSeleccionado(null);
+      } else {
+        const cuerpo = await response.json().catch(() => ({}));
+        alert(cuerpo.error || cuerpo.mensaje || "No se pudo eliminar el pedido.");
       }
-    } catch (error) { alert("Error al eliminar pedido"); }
+    } catch { alert("Error al eliminar pedido"); }
   };
 
   // ==========================================
@@ -319,6 +322,9 @@ const PantallaPedidos = () => {
 
   // Comprobación rápida para saber si el modal abierto es de caja o no
   const esPedidoPorCaja = pedidoSeleccionado?.cajaId != null;
+  // Lo cobrado no se borra: se anula pasándolo a CANCELADO, que devuelve el stock y deja el registro
+  const sePuedeEliminar = !esPedidoPorCaja && !pedidoSeleccionado?.mpPaymentId
+    && ['PENDIENTE', 'CANCELADO'].includes(pedidoSeleccionado?.estado);
 
   return (
     <div className="p-8 max-w-7xl mx-auto w-full font-sans relative pb-24">
@@ -710,15 +716,18 @@ const PantallaPedidos = () => {
                     ))}
                   </div>
 
-                  {/* Botón Eliminar Permanente */}
-                  <button
+                  {/* Eliminar: solo pedidos web sin cobrar */}
+                  {sePuedeEliminar && <button
                     onClick={() => eliminarPedido(pedidoSeleccionado.id)}
                     className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 bg-red-50 hover:bg-red-100 dark:bg-red-900/10 dark:hover:bg-red-900/30 text-red-600 border border-red-200 dark:border-red-800/50 rounded-xl text-xs font-black tracking-widest transition-colors"
                   >
                     <span className="material-symbols-outlined text-[18px]">delete_forever</span>
                     ELIMINAR
-                  </button>
+                  </button>}
                 </div>
+                {!sePuedeEliminar && pedidoSeleccionado.estado !== 'CANCELADO' && (
+                  <p className="text-xs text-slate-500 mt-4">Para anular esta venta, pasala a CANCELADO: el stock vuelve y queda registrada.</p>
+                )}
               </div>
             </div>
           </div>
