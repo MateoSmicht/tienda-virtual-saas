@@ -30,7 +30,7 @@ const tareasDe = ({ porPreparar, porCobrar, montoPorCobrar, cobrosParaRevisar })
     texto: plural(cobrosParaRevisar, 'cobro de Mercado Pago para revisar', 'cobros de Mercado Pago para revisar'),
   },
   porPreparar > 0 && {
-    icono: 'package_2', color: 'text-teal-600 dark:text-teal-400', ruta: '/pedidos?estado=PAGADO&origen=web',
+    icono: 'package_2', color: 'text-teal-600 dark:text-teal-400', ruta: '/picking',
     texto: plural(porPreparar, 'pedido online pagado para entregar', 'pedidos online pagados para entregar'),
   },
   porCobrar > 0 && {

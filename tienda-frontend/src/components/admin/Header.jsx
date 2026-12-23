@@ -95,6 +95,7 @@ const Header = () => {
     { titulo: 'Panel Principal', ruta: '/dashboard', icono: 'home', keywords: ['inicio', 'home', 'panel', 'dashboard'] },
     { titulo: 'Hacer un Pedido', ruta: '/pedidos', icono: 'shopping_cart_checkout', keywords: ['pedido', 'venta', 'cobrar', 'facturar', 'nuevo pedido'] },
     { titulo: 'Ver Pedidos', ruta: '/pedidos', icono: 'receipt_long', keywords: ['historial', 'pedidos', 'ventas', 'ver pedidos'] },
+    { titulo: 'Picking: preparar pedidos', ruta: '/picking', icono: 'package_2', keywords: ['picking', 'preparar', 'armar', 'mayorista', 'escanear', 'compra'] },
     { titulo: 'Cargar Stock', ruta: '/productos/nuevo', icono: 'inventory_2', keywords: ['stock', 'inventario', 'productos', 'cargar', 'nuevo producto'] },
     { titulo: 'Registrar Usuario', ruta: '/clientes', icono: 'person_add', keywords: ['usuario', 'cliente', 'registrar', 'nuevo cliente'] },
     { titulo: 'Ver Estadísticas', ruta: '/estadisticas', icono: 'bar_chart', keywords: ['estadisticas', 'graficos', 'kpis', 'recaudacion'] },

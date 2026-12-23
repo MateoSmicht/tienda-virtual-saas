@@ -14,6 +14,7 @@ import PantallaClientes from './pages/admin/PantallaClientes';
 import PantallaCargaStock from './pages/admin/PantallaCargaStock'; 
 import PantallaCategorias from './pages/admin/PantallaCategorias';
 import PantallaPedidos from './pages/admin/PantallaPedidos';
+import PantallaPicking from './pages/admin/PantallaPicking';
 import PantallaDashboard from './pages/admin/PantallaDashboard';
 import PantallaBanner from './pages/admin/PantallaBanner';
 import PantallaLogin from './pages/auth/PantallaLogin'; 
@@ -233,6 +234,7 @@ function App() {
         <Route path="/productos/stock" element={<RutaProtegida><AdminLayout><PantallaCargaStock /></AdminLayout></RutaProtegida>} />
         <Route path="/categorias" element={<RutaProtegida><AdminLayout><PantallaCategorias /></AdminLayout></RutaProtegida>} />
         <Route path="/pedidos" element={<RutaProtegida><AdminLayout><PantallaPedidos /></AdminLayout></RutaProtegida>} />
+        <Route path="/picking" element={<RutaProtegida><AdminLayout><PantallaPicking /></AdminLayout></RutaProtegida>} />
         <Route path="/banner" element={<RutaProtegida><AdminLayout><PantallaBanner /></AdminLayout></RutaProtegida>} />
         <Route path="/caja" element={<RutaProtegida><AdminLayout><PantallaCaja /></AdminLayout></RutaProtegida>} />
         <Route path="/proveedores" element={<RutaProtegida><AdminLayout><PantallaProveedores /></AdminLayout></RutaProtegida>} />

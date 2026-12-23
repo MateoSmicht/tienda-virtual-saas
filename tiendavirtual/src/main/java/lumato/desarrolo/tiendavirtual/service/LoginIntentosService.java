@@ -19,7 +19,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * Vive en memoria (un solo backend): reiniciar el backend limpia los contadores.
  */
 @Service
-public class LoginIntentosService {
+public class  LoginIntentosService {
 
     public static final int MAX_INTENTOS = 5;
     public static final Duration DURACION_BLOQUEO = Duration.ofMinutes(15);

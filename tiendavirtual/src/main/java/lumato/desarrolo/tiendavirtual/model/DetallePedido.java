@@ -23,6 +23,15 @@ public class DetallePedido {
     @JsonIgnore
     private Double costoUnitario;
 
+    // --- Preparación del pedido ---
+
+    @JsonIgnore
+    private Integer cantidadPreparada;
+
+    // No está en el local: lo que falta va a la lista del mayorista
+    @JsonIgnore
+    private Boolean enMayorista;
+
     // Relación con el producto físico
     @ManyToOne
     @JoinColumn(name = "producto_id", nullable = false)
@@ -39,6 +48,22 @@ public class DetallePedido {
     private Negocio negocio;
 
     public DetallePedido() {}
+
+    public int unidadesPreparadas() {
+        return cantidadPreparada == null ? 0 : Math.min(cantidadPreparada, cantidad); // la cantidad pudo bajar después
+    }
+
+    public int unidadesQueFaltan() {
+        return cantidad - unidadesPreparadas();
+    }
+
+    /** Suma unidades compradas para este pedido. El costo queda promediado con el de las que ya estaban. */
+    public void sumarComprado(int unidades, double costo) {
+        int habia = unidadesPreparadas();
+        double costoAnterior = costoUnitario != null ? costoUnitario : costo;
+        this.costoUnitario = Math.round((habia * costoAnterior + unidades * costo) / (habia + unidades) * 100) / 100.0;
+        this.cantidadPreparada = habia + unidades;
+    }
 
     /** Toma el costo que el producto tiene en este momento. */
     public void guardarCosto() {

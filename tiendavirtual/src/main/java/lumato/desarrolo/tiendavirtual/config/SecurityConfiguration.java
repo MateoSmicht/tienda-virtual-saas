@@ -95,6 +95,7 @@ public class SecurityConfiguration {
                     // 6. ADMINISTRACIÓN TOTAL (Exclusivo dueño / ADMIN)
                     request.requestMatchers("/api/estadisticas/**").hasAuthority("ADMIN");
                     request.requestMatchers("/api/proveedores/**").hasAuthority("ADMIN");
+                    request.requestMatchers("/api/picking/**").hasAuthority("ADMIN"); // Muestra y cambia costos
 
                     // Productos internos (con datos de costo, PPP, etc.)
                     request.requestMatchers(HttpMethod.GET, "/api/productos/**").hasAnyAuthority("ADMIN", "CAJERO");

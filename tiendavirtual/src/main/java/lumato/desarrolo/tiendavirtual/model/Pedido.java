@@ -68,6 +68,23 @@ public class Pedido {
     @Column(columnDefinition = "TEXT")
     private String alertaPago;
 
+    // --- Preparación (solo pedidos online) ---
+
+    private LocalDateTime preparadoEn;
+
+    // Lo que no se consiguió, para avisarle al cliente
+    @Column(columnDefinition = "TEXT")
+    private String faltantes;
+
+    // Cuánto pagó el cliente por esos faltantes
+    private Double montoFaltante;
+
+    public void volverAPreparar() {
+        this.preparadoEn = null;
+        this.faltantes = null;
+        this.montoFaltante = null;
+    }
+
     /** Link para pagar, o null si el pedido ya no se puede pagar. */
     public String linkDePagoVigente() {
         boolean sePuedePagar = estado == EstadoPedido.PENDIENTE && mpPaymentId == null

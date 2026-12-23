@@ -6,7 +6,10 @@ import { Html5Qrcode, Html5QrcodeSupportedFormats } from 'html5-qrcode';
 // ==========================================
 // Lo comparten "Carga Rápida de Stock" e "Ingreso de Mercadería" para que funcionen igual.
 // Al leer un código se cierra solo y avisa con onDetectado(codigo).
-export const EscanerCamara = ({ abierto, onCerrar, onDetectado }) => {
+// Con `continuo` sigue abierto para leer varios; `children` se muestra debajo de la cámara.
+const PAUSA_MISMO_CODIGO_MS = 1200;
+
+export const EscanerCamara = ({ abierto, onCerrar, onDetectado, continuo = false, children }) => {
   const [iniciandoCamara, setIniciandoCamara] = useState(false);
   const [errorCamara, setErrorCamara] = useState(null);
   const [intento, setIntento] = useState(0);
@@ -61,8 +64,17 @@ export const EscanerCamara = ({ abierto, onCerrar, onDetectado }) => {
           ]
         };
 
+        let ultimo = { codigo: null, visto: 0 };
         const onScanSuccess = async (codigoLeido) => {
           if (!activo) return;
+          if (continuo) {
+            // La cámara lee el mismo código muchas veces por segundo: para contar otro hay que alejarlo y volver a mostrarlo
+            const ahora = Date.now();
+            const repetido = ultimo.codigo === codigoLeido && ahora - ultimo.visto < PAUSA_MISMO_CODIGO_MS;
+            ultimo = { codigo: codigoLeido, visto: ahora };
+            if (!repetido) onDetectadoRef.current?.(codigoLeido);
+            return;
+          }
           try {
             if (html5QrCodeRef.current && html5QrCodeRef.current.isScanning) {
               await html5QrCodeRef.current.stop();
@@ -144,7 +156,7 @@ export const EscanerCamara = ({ abierto, onCerrar, onDetectado }) => {
         html5QrCodeRef.current = null;
       }
     };
-  }, [abierto, intento]);
+  }, [abierto, intento, continuo]);
 
   if (!abierto) return null;
 
@@ -194,8 +206,14 @@ export const EscanerCamara = ({ abierto, onCerrar, onDetectado }) => {
             </div>
 
             <p className="text-xs text-center text-slate-500 dark:text-slate-400 mt-3">
-                Apunta la cámara trasera al código de barras para detectarlo automáticamente.
+                {continuo
+                  ? 'Para sumar otra unidad igual, alejá el producto y volvé a mostrarlo.'
+                  : 'Apunta la cámara trasera al código de barras para detectarlo automáticamente.'}
             </p>
+            {children && <div className="mt-3">{children}</div>}
+            {continuo && (
+              <button type="button" onClick={() => onCerrar?.()} className="mt-3 w-full py-3 rounded-xl font-bold bg-teal-700 hover:bg-teal-800 text-white transition-colors">Terminé de escanear</button>
+            )}
         </div>
     </div>
   );

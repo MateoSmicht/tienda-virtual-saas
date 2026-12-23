@@ -474,6 +474,7 @@ public class PedidoServiceImp implements PedidoService {
                         detalle -> detalle.setCantidad(nuevaCantidad),
                         () -> { throw new RuntimeException("El producto no existe."); }
                 );
+        pedido.volverAPreparar();
 
         recalcularTotal(pedido);
         return pedidoRepository.save(pedido);
@@ -516,6 +517,7 @@ public class PedidoServiceImp implements PedidoService {
 
             pedido.getDetalles().add(nuevoDetalle);
         }
+        pedido.volverAPreparar();
 
         recalcularTotal(pedido);
         return pedidoRepository.save(pedido);

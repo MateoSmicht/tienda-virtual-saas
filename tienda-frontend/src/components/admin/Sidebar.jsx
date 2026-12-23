@@ -87,6 +87,10 @@ const Sidebar = () => {
             <span className="material-symbols-outlined">shopping_cart</span>
             <span className="text-sm">Pedidos</span>
           </NavLink>
+          <NavLink to="/picking" onClick={() => setAbierto(false)} className={({ isActive }) => isActive ? "flex items-center gap-3 px-3 py-2 rounded-lg bg-primary/10 text-primary transition-colors font-bold" : "flex items-center gap-3 px-3 py-2 rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors font-medium"}>
+            <span className="material-symbols-outlined">package_2</span>
+            <span className="text-sm">Picking</span>
+          </NavLink>
           <NavLink to="/caja" onClick={() => setAbierto(false)} className={({ isActive }) => isActive ? "flex items-center gap-3 px-3 py-2 rounded-lg bg-primary/10 text-primary transition-colors font-bold" : "flex items-center gap-3 px-3 py-2 rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors font-medium"}>
             <span className="material-symbols-outlined">point_of_sale</span>
             <span className="text-sm">Caja</span>

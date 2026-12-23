@@ -72,6 +72,20 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
             "WHERE p.negocio.id = :negocioId AND p.fechaPedido >= :inicio AND p.fechaPedido <= :fin AND " + COBRADO)
     List<Object[]> ventasCobradas(@Param("inicio") LocalDateTime inicio, @Param("fin") LocalDateTime fin, @Param("negocioId") Long negocioId);
 
+    // Online sin entregar: pagados, o los que se cobran por transferencia o en efectivo.
+    // Los de Mercado Pago aparecen recién cuando se acredita el pago
+    String PARA_PREPARAR = "p.negocio.id = :negocioId AND p.cajaId IS NULL " +
+            "AND (p.estado = lumato.desarrolo.tiendavirtual.model.enums.EstadoPedido.PAGADO " +
+            "OR (p.estado = lumato.desarrolo.tiendavirtual.model.enums.EstadoPedido.PENDIENTE " +
+            "AND p.metodoPago <> lumato.desarrolo.tiendavirtual.model.enums.MetodoPago.MERCADO_PAGO)) ";
+
+    @Query("SELECT DISTINCT p FROM Pedido p LEFT JOIN FETCH p.usuario JOIN FETCH p.detalles d JOIN FETCH d.producto " +
+            "WHERE " + PARA_PREPARAR + "ORDER BY p.fechaPedido")
+    List<Pedido> buscarParaPreparar(@Param("negocioId") Long negocioId);
+
+    @Query("SELECT p.id FROM Pedido p WHERE " + PARA_PREPARAR + "AND p.preparadoEn IS NULL")
+    List<Long> idsParaPreparar(@Param("negocioId") Long negocioId);
+
     @Query("SELECT MIN(p.fechaPedido) FROM Pedido p WHERE p.negocio.id = :negocioId AND " + COBRADO)
     LocalDateTime fechaPrimeraVenta(@Param("negocioId") Long negocioId);
 
