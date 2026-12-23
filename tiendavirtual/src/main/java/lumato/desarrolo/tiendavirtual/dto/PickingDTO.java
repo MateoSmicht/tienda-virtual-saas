@@ -9,19 +9,25 @@ public record PickingDTO(List<PedidoParaPreparar> pedidos, List<Comprado> compra
     /**
      * preparadoEn: null mientras se está preparando.
      * montoFaltante: lo que ya pagó el cliente por productos que no se consiguieron.
+     * ajusteCobro: diferencia por cambios hechos después de pagar (positiva: hay que cobrarla).
      */
     public record PedidoParaPreparar(Long id, LocalDateTime fecha, String cliente, String telefono, String mensaje,
                                      String estado, String metodoPago, double total, boolean revisarCobro,
-                                     LocalDateTime preparadoEn, String faltantes, Double montoFaltante,
+                                     LocalDateTime preparadoEn, String faltantes, Double montoFaltante, Double ajusteCobro,
                                      List<Item> items) {}
 
-    public record Item(Long id, ProductoPicking producto, int cantidad, int preparada, boolean enMayorista, double precio) {}
+    /** reemplazaA: nombre del producto que se cambió por este. */
+    public record Item(Long id, ProductoPicking producto, int cantidad, int preparada, boolean enMayorista, double precio,
+                       boolean agregado, String reemplazaA) {}
 
     public record ProductoPicking(Long id, String nombre, String codigoBarra, String imagenUrl, Double costo, boolean controlaStock) {}
 
     public record Comprado(ProductoPicking producto, int cantidad, Double costo) {}
 
     public record CambioItem(Integer preparada, Boolean enMayorista) {}
+
+    /** mismoPrecio: solo al reemplazar, para cobrar lo mismo que el producto original. */
+    public record ProductoElegido(Long productoId, Integer cantidad, Boolean mismoPrecio) {}
 
     public record CambioCompra(Integer cantidad, Double costo) {}
 

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { numero, pesos, porcentaje } from '../../../utils/formato';
 import { SinDatos, Tarjeta } from '../metricas/Tarjeta';
+import { ElegirProducto } from './ElegirProducto';
 import { Lector } from './Lector';
 import { Contador, Etiqueta, Foto } from './piezas';
 import { leerImporte, mismoCodigo } from './codigos';
@@ -18,7 +19,7 @@ const armarLista = ({ pedidos, compra }) => {
     const r = renglon(i.producto);
     r.necesarias += faltan;
     r.vendido += faltan * i.precio;
-    r.pedidos.push({ id: p.id, faltan });
+    r.pedidos.push({ id: p.id, faltan, pedido: p, item: i });
   }));
   // También lo cargado que ya nadie necesita (se canceló el pedido): si no, quedaría escondido
   compra.forEach(c => Object.assign(renglon(c.producto), { cantidad: c.cantidad, costo: c.costo }));
@@ -138,6 +139,7 @@ const Reparto = ({ resultado, onCerrar }) => (
 export const CompraMayorista = ({ datos, datosRef, lugar, onLugar, cambiarItem, cambiarCompra, ejecutar }) => {
   const [resultado, setResultado] = useState(null);
   const [terminando, setTerminando] = useState(false);
+  const [reemplazando, setReemplazando] = useState(null); // { pedido, item }
   const lista = armarLista(datos);
   const enMiLocal = lugar === 'local';
   const enLista = datos.pedidos.filter(p => !p.preparadoEn && p.items.some(i => i.enMayorista && i.preparada < i.cantidad));
@@ -157,7 +159,7 @@ export const CompraMayorista = ({ datos, datosRef, lugar, onLugar, cambiarItem, 
 
   const alLeer = (codigo, cantidad) => {
     const r = armarLista(datosRef.current).find(x => mismoCodigo(x.producto.codigoBarra, codigo));
-    if (!r) return { tipo: 'mal', titulo: 'No está en la lista', detalle: `Leíste o buscaste: ${codigo}` };
+    if (!r) return { tipo: 'mal', titulo: 'No está en la lista', detalle: `Leíste o buscaste: ${codigo}. Si va en lugar de otro, tocá “Reemplazar” en el que falta.` };
     const nueva = r.cantidad + cantidad;
     // Del propio estante no tiene sentido sacar de más
     if (enMiLocal && nueva > r.necesarias) {
@@ -238,10 +240,28 @@ export const CompraMayorista = ({ datos, datosRef, lugar, onLugar, cambiarItem, 
               </p>
               <Contador nombre={r.producto.nombre} valor={r.cantidad} maximo={enMiLocal ? r.necesarias : undefined} onCambiar={(cantidad) => cambiarCompra(r.producto, { cantidad, costo: cantidad === 0 && r.necesarias === 0 ? null : r.costo })} />
             </div>
+            {r.cantidad < r.necesarias && (
+              <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-bold text-teal-700 dark:text-teal-400">
+                {r.pedidos.map(p => (
+                  <button key={p.item.id} type="button" onClick={() => setReemplazando(p)} className="hover:underline">
+                    Reemplazar{r.pedidos.length > 1 && ` en #${p.id}`}
+                  </button>
+                ))}
+              </div>
+            )}
             {!enMiLocal && r.cantidad > 0 && <Costo renglon={r} onCambiar={(costo) => cambiarCompra(r.producto, { cantidad: r.cantidad, costo })} />}
           </li>
         ))}
       </ul>
+
+      {reemplazando && (
+        <ElegirProducto
+          pedido={reemplazando.pedido}
+          item={reemplazando.item}
+          onConfirmar={(elegido) => ejecutar(`/picking/pedidos/${reemplazando.pedido.id}/items/${reemplazando.item.id}/reemplazar`, { cuerpo: elegido })}
+          onCerrar={() => setReemplazando(null)}
+        />
+      )}
 
       <div className="fixed bottom-0 inset-x-0 lg:left-64 z-30 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 p-4">
         <div className="max-w-3xl mx-auto flex items-center justify-between gap-4">

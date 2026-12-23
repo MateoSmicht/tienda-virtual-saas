@@ -9,6 +9,7 @@ import lombok.Data;
 import org.antlr.v4.runtime.misc.NotNull;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 
 @Entity
 @Data
@@ -57,5 +58,12 @@ public class Producto {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "negocio_id", nullable = false)
     private Negocio negocio;
+
+    /** Lo que se cobra hoy: el precio de oferta si está vigente (su vencimiento se guarda en UTC). */
+    public Double precioVigente() {
+        boolean ofertaVigente = Boolean.TRUE.equals(esOferta) && precioOferta != null
+                && (fechaFinOferta == null || fechaFinOferta.isAfter(LocalDateTime.now(ZoneOffset.UTC)));
+        return ofertaVigente ? precioOferta : precio;
+    }
 
 }

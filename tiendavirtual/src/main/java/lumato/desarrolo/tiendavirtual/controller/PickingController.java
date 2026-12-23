@@ -28,6 +28,28 @@ public class PickingController {
         return ResponseEntity.noContent().build();
     }
 
+    @PostMapping("/pedidos/{pedidoId}/items")
+    public ResponseEntity<Void> agregar(@PathVariable Long pedidoId, @RequestBody PickingDTO.ProductoElegido elegido,
+                                        @RequestHeader("Authorization") String authHeader) {
+        pickingService.agregar(pedidoId, elegido, authHeader);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/pedidos/{pedidoId}/items/{itemId}/reemplazar")
+    public ResponseEntity<Void> reemplazar(@PathVariable Long pedidoId, @PathVariable Long itemId,
+                                           @RequestBody PickingDTO.ProductoElegido elegido,
+                                           @RequestHeader("Authorization") String authHeader) {
+        pickingService.reemplazar(pedidoId, itemId, elegido, authHeader);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/pedidos/{pedidoId}/items/{itemId}/deshacer")
+    public ResponseEntity<Void> deshacer(@PathVariable Long pedidoId, @PathVariable Long itemId,
+                                         @RequestHeader("Authorization") String authHeader) {
+        pickingService.deshacer(pedidoId, itemId, authHeader);
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/pedidos/{pedidoId}/cerrar")
     public ResponseEntity<Void> cerrar(@PathVariable Long pedidoId) {
         pickingService.cerrar(pedidoId);

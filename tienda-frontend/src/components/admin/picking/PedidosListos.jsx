@@ -4,11 +4,23 @@ import { linkWhatsapp, telefonoParaWhatsapp } from '../../../utils/telefono';
 import { SinDatos, Tarjeta } from '../metricas/Tarjeta';
 import { Etiqueta } from './piezas';
 
+// Lo que queda por cobrar (positivo) o devolver (negativo) de un pedido que ya estaba pago
+const diferenciaDe = (p) => (p.estado === 'PAGADO' ? (p.ajusteCobro || 0) - (p.montoFaltante || 0) : 0);
+
+const cambiosDe = (p) => {
+  const cambios = p.items.filter(i => i.preparada > 0 && i.reemplazaA).map(i => `${i.producto.nombre} en lugar de ${i.reemplazaA}`);
+  const agregados = p.items.filter(i => i.preparada > 0 && i.agregado).map(i => `${i.preparada} x ${i.producto.nombre}`);
+  return { cambios: cambios.join(', '), agregados: agregados.join(', ') };
+};
+
 const mensajePara = (p) => [
   `¡Hola ${p.cliente.split(' ')[0]}! Te escribimos de *${localStorage.getItem('nombreNegocio') || 'nuestra tienda'}*.`,
   `Tu pedido #${p.id} ya está preparado.`,
   p.faltantes && `No conseguimos: ${p.faltantes}.`,
-  p.montoFaltante > 0 && `Ya lo habías pagado, así que coordinamos la devolución de ${pesos(p.montoFaltante)}.`,
+  cambiosDe(p).cambios && `Como acordamos, va ${cambiosDe(p).cambios}.`,
+  cambiosDe(p).agregados && `Agregamos: ${cambiosDe(p).agregados}.`,
+  diferenciaDe(p) < 0 && `Ya lo habías pagado, así que coordinamos la devolución de ${pesos(-diferenciaDe(p))}.`,
+  diferenciaDe(p) > 0 && `Queda una diferencia a pagar de ${pesos(diferenciaDe(p))}.`,
   p.estado === 'PENDIENTE' && `El total a pagar es de ${pesos(p.total)}.`,
 ].filter(Boolean).join('\n');
 
@@ -38,13 +50,19 @@ export const PedidosListos = ({ pedidos, ejecutar }) => {
               {p.items.filter(i => i.preparada > 0).map(i => `${i.preparada} x ${i.producto.nombre}`).join(', ')}
             </p>
             {p.faltantes && <p className="text-sm text-amber-800 dark:text-amber-300 mt-1">Sale sin: {p.faltantes}</p>}
-            {p.montoFaltante > 0 && <p className="text-sm font-bold text-amber-800 dark:text-amber-300 mt-1">Devolvele {pesos(p.montoFaltante)} al cliente.</p>}
+            {cambiosDe(p).cambios && <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">Cambios: {cambiosDe(p).cambios}</p>}
+            {diferenciaDe(p) !== 0 && (
+              <p className="text-sm font-bold text-amber-800 dark:text-amber-300 mt-1">
+                {diferenciaDe(p) > 0 ? `Cobrale ${pesos(diferenciaDe(p))} de diferencia.` : `Devolvele ${pesos(-diferenciaDe(p))} al cliente.`}
+              </p>
+            )}
             <div className="flex flex-wrap gap-2 mt-4">
               <button
                 type="button"
                 disabled={ocupado === p.id}
                 onClick={() => {
                   if (p.estado === 'PENDIENTE' && !window.confirm(`¿Ya cobraste ${pesos(p.total)}? El pedido queda como entregado y cobrado.`)) return;
+                  if (diferenciaDe(p) > 0 && !window.confirm(`¿Ya cobraste la diferencia de ${pesos(diferenciaDe(p))}?`)) return;
                   hacer(p, `/pedidos/${p.id}/estado`, { metodo: 'PUT', cuerpo: { nuevoEstado: 'ENTREGADO' } });
                 }}
                 className={`${BOTON} bg-teal-700 hover:bg-teal-800 text-white`}

@@ -194,7 +194,74 @@ class PickingIntegracionTest {
         assertFalse(p.at("/items/0/enMayorista").asBoolean());
     }
 
+    @Test
+    void reemplazarEnUnPedidoPago_ajustaStockYDiferencia_ySePuedeDeshacer() throws Exception {
+        Producto otra = crearProducto("Pepsi", 1200, 700.0, 10, coca.getSubcategoria());
+        Long id = pedido(EstadoPedido.PAGADO, MetodoPago.TRANSFERENCIA, null, Map.of(coca, 3));
+        Long original = item(id, coca);
+        cambiar(id, original, Map.of("preparada", 1)).andExpect(status().isNoContent());
+
+        reemplazar(id, original, otra, 3, false).andExpect(status().isConflict()); // una ya está juntada
+        reemplazar(id, original, coca, 1, false).andExpect(status().isConflict());
+        reemplazar(id, original, otra, 2, false).andExpect(status().isNoContent());
+
+        JsonNode p = ver().at("/pedidos/0");
+        assertEquals(2, p.get("items").size());
+        assertEquals(1, p.at("/items/0/cantidad").asInt());
+        assertEquals("Coca", p.at("/items/1/reemplazaA").asText());
+        assertEquals(3400, p.get("total").asDouble());
+        assertEquals(400, p.get("ajusteCobro").asDouble());
+        assertEquals(6, stock(coca)); // vuelven las 2 que se habían descontado al cobrar
+        assertEquals(8, stock(otra));
+        assertEquals(700.0, costoVenta(id, otra));
+
+        enviar(post("/api/picking/pedidos/" + id + "/items/" + item(id, otra) + "/deshacer"), Map.of()).andExpect(status().isNoContent());
+        p = ver().at("/pedidos/0");
+        assertEquals(1, p.get("items").size());
+        assertEquals(3, p.at("/items/0/cantidad").asInt());
+        assertEquals(1, p.at("/items/0/preparada").asInt());
+        assertEquals(3000, p.get("total").asDouble());
+        assertEquals(0, p.get("ajusteCobro").asDouble());
+        assertEquals(4, stock(coca));
+        assertEquals(10, stock(otra));
+        enviar(post("/api/picking/pedidos/" + id + "/items/" + original + "/deshacer"), Map.of()).andExpect(status().isConflict());
+    }
+
+    @Test
+    void enUnPedidoSinPagar_cambiaSoloElTotal_yElReemplazoSigueEnLaLista() throws Exception {
+        Producto otra = crearProducto("Pepsi", 1200, 700.0, 10, coca.getSubcategoria());
+        Long id = pedido(EstadoPedido.PENDIENTE, MetodoPago.EFECTIVO, null, Map.of(coca, 2));
+        enviar(post("/api/picking/mayorista"), Map.of("pedidoIds", List.of(id))).andExpect(status().isNoContent());
+
+        reemplazar(id, item(id, coca), otra, 2, true).andExpect(status().isNoContent());
+        JsonNode p = ver().at("/pedidos/0");
+        assertEquals(1, p.get("items").size());
+        assertEquals(2000, p.get("total").asDouble()); // se cobra lo mismo
+        assertTrue(p.at("/items/0/enMayorista").asBoolean());
+
+        enviar(post("/api/picking/pedidos/" + id + "/items"), Map.of("productoId", yerba.getId(), "cantidad", 1)).andExpect(status().isNoContent());
+        p = ver().at("/pedidos/0");
+        assertEquals(7000, p.get("total").asDouble());
+        assertTrue(p.at("/items/1/agregado").asBoolean());
+        assertTrue(p.get("ajusteCobro").isNull());
+        assertEquals(10, stock(otra));
+
+        enviar(post("/api/picking/pedidos/" + id + "/items/" + item(id, yerba) + "/deshacer"), Map.of()).andExpect(status().isNoContent());
+        assertEquals(2000, ver().at("/pedidos/0/total").asDouble());
+
+        // No se puede meter un producto de otra tienda
+        negocio = crearNegocio();
+        Producto ajeno = crearProducto("Ajeno", 100, 50.0, 1, crearSubcategoria("X"));
+        reemplazar(id, item(id, otra), ajeno, 1, false).andExpect(status().isConflict());
+    }
+
     // ---------- Ayudas ----------
+
+    private ResultActions reemplazar(Long pedidoId, Long itemId, Producto por, int cantidad, boolean mismoPrecio) throws Exception {
+        return enviar(post("/api/picking/pedidos/" + pedidoId + "/items/" + itemId + "/reemplazar"),
+                Map.of("productoId", por.getId(), "cantidad", cantidad, "mismoPrecio", mismoPrecio));
+    }
+
 
     private JsonNode ver() throws Exception {
         return leer(mvc.perform(conToken(get("/api/picking"))).andExpect(status().isOk()));

@@ -49,6 +49,18 @@ public class DetallePedido {
 
     public DetallePedido() {}
 
+    // Se sumó mientras se preparaba (no lo pidió el cliente al comprar)
+    @JsonIgnore
+    private Boolean agregado;
+
+    // Si entró en lugar de otro producto: cuál era y a qué precio, para poder deshacerlo
+    @JsonIgnore
+    private Long reemplazaAId;
+    @JsonIgnore
+    private String reemplazaANombre;
+    @JsonIgnore
+    private Double reemplazaAPrecio;
+
     public int unidadesPreparadas() {
         return cantidadPreparada == null ? 0 : Math.min(cantidadPreparada, cantidad); // la cantidad pudo bajar después
     }

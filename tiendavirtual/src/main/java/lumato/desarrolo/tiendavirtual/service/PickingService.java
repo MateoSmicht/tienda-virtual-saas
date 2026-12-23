@@ -64,8 +64,7 @@ public class PickingService {
     /** Manda cantidades finales y no "sumar uno": si se repite por mala conexión, el resultado es el mismo. */
     public void cambiarItem(Long pedidoId, Long itemId, CambioItem cambio) {
         Pedido pedido = pedidoEnPreparacion(pedidoId);
-        DetallePedido item = pedido.getDetalles().stream().filter(d -> d.getId().equals(itemId)).findFirst()
-                .orElseThrow(() -> new IllegalStateException("Ese producto ya no está en el pedido."));
+        DetallePedido item = buscarItem(pedido, itemId);
 
         if (cambio.preparada() != null) {
             if (cambio.preparada() < 0 || cambio.preparada() > item.getCantidad()) {
@@ -234,6 +233,128 @@ public class PickingService {
         movimientoStockRepository.save(ingreso);
     }
 
+    // ---------- Cambios acordados con el cliente ----------
+
+    public void agregar(Long pedidoId, ProductoElegido elegido, String authHeader) {
+        Pedido pedido = pedidoEnPreparacion(pedidoId);
+        Producto producto = buscarProducto(elegido.productoId());
+        DetallePedido nuevo = sumarRenglon(pedido, producto, cantidadValida(elegido), producto.precioVigente(), authHeader);
+        nuevo.setAgregado(true);
+    }
+
+    /** Cambia por otro producto las unidades que todavía no se juntaron. */
+    public void reemplazar(Long pedidoId, Long itemId, ProductoElegido elegido, String authHeader) {
+        Pedido pedido = pedidoEnPreparacion(pedidoId);
+        DetallePedido original = buscarItem(pedido, itemId);
+        int cantidad = cantidadValida(elegido);
+        if (cantidad > original.unidadesQueFaltan()) {
+            throw new IllegalStateException("De " + original.getProducto().getNombre() + " quedan "
+                    + original.unidadesQueFaltan() + " sin juntar: no se pueden reemplazar más.");
+        }
+        Producto producto = buscarProducto(elegido.productoId());
+        if (producto.getId().equals(original.getProducto().getId())) {
+            throw new IllegalStateException("Elegiste el mismo producto.");
+        }
+
+        DetallePedido nuevo = sumarRenglon(pedido, producto, cantidad,
+                Boolean.TRUE.equals(elegido.mismoPrecio()) ? original.getPrecioUnitario() : producto.precioVigente(), authHeader);
+        nuevo.setEnMayorista(original.getEnMayorista()); // sigue en la misma lista que el que reemplaza
+        if (original.getReemplazaAId() != null || Boolean.TRUE.equals(original.getAgregado())) {
+            // Reemplazo de un reemplazo: lo que cuenta es lo que había pedido el cliente
+            nuevo.setAgregado(original.getAgregado());
+            nuevo.setReemplazaAId(original.getReemplazaAId());
+            nuevo.setReemplazaANombre(original.getReemplazaANombre());
+            nuevo.setReemplazaAPrecio(original.getReemplazaAPrecio());
+        } else {
+            nuevo.setReemplazaAId(original.getProducto().getId());
+            nuevo.setReemplazaANombre(original.getProducto().getNombre());
+            nuevo.setReemplazaAPrecio(original.getPrecioUnitario());
+        }
+        sacarUnidades(pedido, original, cantidad, authHeader);
+    }
+
+    /** Saca un producto agregado, o vuelve al original si era un reemplazo. */
+    public void deshacer(Long pedidoId, Long itemId, String authHeader) {
+        Pedido pedido = pedidoEnPreparacion(pedidoId);
+        DetallePedido item = buscarItem(pedido, itemId);
+        Long originalId = item.getReemplazaAId();
+        if (originalId == null && !Boolean.TRUE.equals(item.getAgregado())) {
+            throw new IllegalStateException("Este producto lo pidió el cliente: si no lo conseguís, cerrá el pedido con faltantes.");
+        }
+
+        if (originalId != null) {
+            Producto original = buscarProducto(originalId);
+            Optional<DetallePedido> renglon = pedido.getDetalles().stream()
+                    .filter(d -> d.getProducto().getId().equals(originalId) && d.getReemplazaAId() == null
+                            && !Boolean.TRUE.equals(d.getAgregado()) && d.getPrecioUnitario().equals(item.getReemplazaAPrecio()))
+                    .findFirst();
+            if (renglon.isPresent()) {
+                renglon.get().setCantidad(renglon.get().getCantidad() + item.getCantidad());
+                registrarUnidades(pedido, original, item.getCantidad(), item.getReemplazaAPrecio(), authHeader);
+            } else {
+                sumarRenglon(pedido, original, item.getCantidad(), item.getReemplazaAPrecio(), authHeader)
+                        .setEnMayorista(item.getEnMayorista());
+            }
+        }
+        sacarUnidades(pedido, item, item.getCantidad(), authHeader);
+    }
+
+    private DetallePedido sumarRenglon(Pedido pedido, Producto producto, int cantidad, double precio, String authHeader) {
+        DetallePedido nuevo = new DetallePedido();
+        nuevo.setProducto(producto);
+        nuevo.setCantidad(cantidad);
+        nuevo.setPrecioUnitario(precio);
+        nuevo.setNegocio(pedido.getNegocio());
+        nuevo.guardarCosto();
+        pedido.addDetalle(nuevo);
+        registrarUnidades(pedido, producto, cantidad, precio, authHeader);
+        return nuevo;
+    }
+
+    private void sacarUnidades(Pedido pedido, DetallePedido item, int cantidad, String authHeader) {
+        if (cantidad == item.getCantidad()) pedido.getDetalles().remove(item);
+        else item.setCantidad(item.getCantidad() - cantidad);
+        registrarUnidades(pedido, item.getProducto(), -cantidad, item.getPrecioUnitario(), authHeader);
+    }
+
+    // Total y stock de lo que entra (positivo) o sale (negativo) del pedido. Si ya está pago, el stock se
+    // había descontado al cobrar, así que se corrige acá, y la diferencia de plata queda anotada.
+    private void registrarUnidades(Pedido pedido, Producto producto, int cantidad, double precio, String authHeader) {
+        double monto = cantidad * precio;
+        pedido.setTotal(redondear(pedido.getTotal() + monto));
+        if (pedido.getEstado() != EstadoPedido.PAGADO) return;
+
+        double ajuste = pedido.getAjusteCobro() == null ? 0 : pedido.getAjusteCobro();
+        pedido.setAjusteCobro(redondear(ajuste + monto));
+
+        // Puede quedar en negativo si se está comprando: se compensa al terminar la compra
+        productoRepository.descontarStockVendido(producto.getId(), cantidad);
+        MovimientoStock movimiento = new MovimientoStock();
+        movimiento.setFecha(LocalDateTime.now());
+        movimiento.setProducto(producto);
+        movimiento.setCantidad(-cantidad);
+        movimiento.setTipo(cantidad > 0 ? TipoMovimientoStock.VENTA : TipoMovimientoStock.DEVOLUCION_CLIENTE);
+        movimiento.setUsuario(authService.obtenerUsuarioDelToken(authHeader));
+        movimiento.setNegocio(pedido.getNegocio());
+        movimiento.setDetalle((cantidad > 0 ? "Entró" : "Salió") + " por un cambio en el pedido #" + pedido.getId());
+        movimientoStockRepository.save(movimiento);
+    }
+
+    private static int cantidadValida(ProductoElegido elegido) {
+        if (elegido.cantidad() == null || elegido.cantidad() < 1) throw new IllegalStateException("Elegí al menos una unidad.");
+        return elegido.cantidad();
+    }
+
+    private static DetallePedido buscarItem(Pedido pedido, Long itemId) {
+        return pedido.getDetalles().stream().filter(d -> d.getId().equals(itemId)).findFirst()
+                .orElseThrow(() -> new IllegalStateException("Ese producto ya no está en el pedido."));
+    }
+
+    private Producto buscarProducto(Long id) {
+        return productoRepository.findByIdAndNegocioId(id, negocio().getId())
+                .orElseThrow(() -> new IllegalStateException("Ese producto ya no existe."));
+    }
+
     // ---------- Ayudas ----------
 
     private Pedido pedidoActivo(Long id) {
@@ -264,10 +385,11 @@ public class PickingService {
         return new PedidoParaPreparar(p.getId(), p.getFechaPedido(), nombreCliente(p),
                 p.getUsuario() == null ? null : p.getUsuario().getTelefono(), p.getMensaje(), p.getEstado().name(),
                 p.getMetodoPago().name(), p.getTotal(), p.getAlertaPago() != null,
-                p.getPreparadoEn(), p.getFaltantes(), p.getMontoFaltante(),
+                p.getPreparadoEn(), p.getFaltantes(), p.getMontoFaltante(), p.getAjusteCobro(),
                 p.getDetalles().stream().sorted(Comparator.comparing(DetallePedido::getId))
                         .map(d -> new Item(d.getId(), convertir(d.getProducto()), d.getCantidad(), d.unidadesPreparadas(),
-                                Boolean.TRUE.equals(d.getEnMayorista()), d.getPrecioUnitario())).toList());
+                                Boolean.TRUE.equals(d.getEnMayorista()), d.getPrecioUnitario(),
+                                Boolean.TRUE.equals(d.getAgregado()), d.getReemplazaANombre())).toList());
     }
 
     private static ProductoPicking convertir(Producto p) {

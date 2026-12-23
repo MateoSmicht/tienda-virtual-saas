@@ -79,6 +79,10 @@ public class Pedido {
     // Cuánto pagó el cliente por esos faltantes
     private Double montoFaltante;
 
+    // Diferencia por productos cambiados o agregados después de pagar: positiva si hay que cobrarla,
+    // negativa si hay que devolverla
+    private Double ajusteCobro;
+
     public void volverAPreparar() {
         this.preparadoEn = null;
         this.faltantes = null;

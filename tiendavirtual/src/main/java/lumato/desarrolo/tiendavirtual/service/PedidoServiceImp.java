@@ -18,7 +18,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Optional;
@@ -147,14 +146,7 @@ public class PedidoServiceImp implements PedidoService {
                 }
             }
 
-            Double precioACobrar = productoActualizado.getPrecio();
-            boolean ofertaVigente = Boolean.TRUE.equals(productoActualizado.getEsOferta())
-                    && productoActualizado.getPrecioOferta() != null
-                    && (productoActualizado.getFechaFinOferta() == null
-                        || productoActualizado.getFechaFinOferta().isAfter(LocalDateTime.now(ZoneOffset.UTC)));
-            if (ofertaVigente) {
-                precioACobrar = productoActualizado.getPrecioOferta();
-            }
+            Double precioACobrar = productoActualizado.precioVigente();
 
             DetallePedido detalle = new DetallePedido();
             detalle.setProducto(productoActualizado);
@@ -335,6 +327,8 @@ public class PedidoServiceImp implements PedidoService {
 
         // 3. Finalmente, guardamos el nuevo estado
         pedido.setEstado(nuevoEstado);
+        // Si vuelve a estar impago, se cobra el total: ya no hay una diferencia aparte
+        if (nuevoEstado == EstadoPedido.PENDIENTE) pedido.setAjusteCobro(null);
         return pedidoRepository.save(pedido);
     }
 
@@ -511,7 +505,7 @@ public class PedidoServiceImp implements PedidoService {
             nuevoDetalle.setPedido(pedido);
             nuevoDetalle.setProducto(producto);
             nuevoDetalle.setCantidad(cantidadSuma);
-            nuevoDetalle.setPrecioUnitario(producto.getEsOferta() ? producto.getPrecioOferta() : producto.getPrecio());
+            nuevoDetalle.setPrecioUnitario(producto.precioVigente());
             nuevoDetalle.setNegocio(pedido.getNegocio());
             nuevoDetalle.guardarCosto();
 
