@@ -15,11 +15,14 @@
   scrollbar-width: none;
 }
 
-/* Scroll horizontal táctil para categorías */
+/* Filas que se deslizan de costado (categorías, ofertas del día).
+   touch-action tiene que permitir también el gesto vertical: con "pan-x" solo,
+   la página no baja si el dedo arranca sobre la fila y parece trabada. */
 .touch-scroll {
   overflow-x: auto;
+  overflow-y: hidden;
   -webkit-overflow-scrolling: touch;
-  touch-action: pan-x;
+  touch-action: manipulation;
   overscroll-behavior-x: contain;
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { fetchConToken } from '../../services/api';
 import { BotonAgregar } from './BotonAgregar';
@@ -28,6 +28,9 @@ const formatoRestante = (ms) => {
 export const OfertasDelDia = ({ tiendaSlug }) => {
     const [productos, setProductos] = useState([]);
     const [ahora, setAhora] = useState(() => Date.now());
+    const filaRef = useRef(null);
+    const [hayIzquierda, setHayIzquierda] = useState(false);
+    const [hayDerecha, setHayDerecha] = useState(false);
 
     useEffect(() => {
         if (!tiendaSlug) return;
@@ -54,7 +57,33 @@ export const OfertasDelDia = ({ tiendaSlug }) => {
     }, [productos.length]);
 
     const vigentes = productos.filter((p) => fechaUtc(p.fechaFinOferta).getTime() > ahora);
-    if (vigentes.length === 0) return null;
+    const cantidad = vigentes.length;
+
+    // Flechas para computadora: solo aparecen si hay más productos hacia ese lado
+    useEffect(() => {
+        const el = filaRef.current;
+        if (!el) return;
+        const verificar = () => {
+            setHayIzquierda(el.scrollLeft > 5);
+            setHayDerecha(el.scrollLeft < el.scrollWidth - el.clientWidth - 5);
+        };
+        verificar();
+        el.addEventListener('scroll', verificar, { passive: true });
+        window.addEventListener('resize', verificar);
+        return () => {
+            el.removeEventListener('scroll', verificar);
+            window.removeEventListener('resize', verificar);
+        };
+    }, [cantidad]);
+
+    const deslizar = (direccion) => {
+        const el = filaRef.current;
+        if (!el) return;
+        const paso = el.clientWidth * 0.8;
+        el.scrollBy({ left: direccion === 'der' ? paso : -paso, behavior: 'smooth' });
+    };
+
+    if (cantidad === 0) return null;
 
     const terminaPrimero = fechaUtc(vigentes[0].fechaFinOferta).getTime() - ahora;
 
@@ -72,7 +101,29 @@ export const OfertasDelDia = ({ tiendaSlug }) => {
                 </div>
             </div>
 
-            <div className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 scrollbar-hide touch-scroll lg:mx-0 lg:px-0">
+            <div className="relative">
+                {hayIzquierda && (
+                    <button
+                        type="button"
+                        onClick={() => deslizar('izq')}
+                        aria-label="Ver ofertas anteriores"
+                        className="absolute left-0 top-[4.5rem] z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-lg transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 sm:top-[5.5rem] sm:flex"
+                    >
+                        <span className="material-symbols-outlined text-[22px]">chevron_left</span>
+                    </button>
+                )}
+                {hayDerecha && (
+                    <button
+                        type="button"
+                        onClick={() => deslizar('der')}
+                        aria-label="Ver más ofertas"
+                        className="absolute right-0 top-[4.5rem] z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-lg transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 sm:top-[5.5rem] sm:flex"
+                    >
+                        <span className="material-symbols-outlined text-[22px]">chevron_right</span>
+                    </button>
+                )}
+
+            <div ref={filaRef} className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 scrollbar-hide touch-scroll lg:mx-0 lg:px-0">
                 {vigentes.map((p) => {
                     const restante = fechaUtc(p.fechaFinOferta).getTime() - ahora;
                     const descuento = Math.round(((p.precio - p.precioOferta) / p.precio) * 100);
@@ -105,6 +156,7 @@ export const OfertasDelDia = ({ tiendaSlug }) => {
                         </article>
                     );
                 })}
+            </div>
             </div>
         </section>
     );
